@@ -9,7 +9,8 @@ Covers:
   spectrum ★ Gaussian(σ_t).
 * Beam-broadening identity: u_h·θ_b > 0 broadens the spectrum by the
   expected Doviak–Zrnić width.
-* Inertia limits of :class:`InertialZeng2023`.
+* Inertia limits of :class:`InertialZhu2023` (and its deprecated
+  ``InertialZeng2023`` alias).
 * :func:`turbulence.from_params` smart-constructor dispatch.
 * Fall-speed preset spot-checks.
 * HydroMix bimodality (rain + ice).
@@ -33,7 +34,8 @@ from rustmatrix.psd import ExponentialPSD, GammaPSD, PSDIntegrator
 from rustmatrix.refractive import m_w_10C, mi
 from rustmatrix.spectra import (
     GaussianTurbulence,
-    InertialZeng2023,
+    InertialZhu2023,
+    InertialZeng2023,  # deprecated alias — kept importable
     NoTurbulence,
 )
 from rustmatrix.tmatrix_aux import (
@@ -131,7 +133,7 @@ def test_spectral_integrates_to_bulk_rain(rain_v, turb_kind):
         turb = GaussianTurbulence(0.4)
         u_h, theta = 0.0, 0.0
     elif turb_kind == "inertial":
-        turb = InertialZeng2023(sigma_air=0.5, epsilon=1e-3)
+        turb = InertialZhu2023(sigma_air=0.5, epsilon=1e-3)
         u_h, theta = 0.0, 0.0
     else:  # beam
         turb = NoTurbulence()
@@ -257,15 +259,17 @@ def test_turbulence_is_gaussian_convolution(rain_v):
 
 
 def test_beam_broadening_is_gaussian_convolution(rain_v):
-    """u_h·θ_b > 0 broadens by σ_beam = u_h θ_b / (2√(2ln2)).
+    """u_h·θ_b > 0 broadens by σ_beam = u_h θ_b / (4√(ln2)).
 
     Finely-sampled grid — same rationale as
-    :func:`test_turbulence_is_gaussian_convolution`.
+    :func:`test_turbulence_is_gaussian_convolution`. θ_b is chosen so
+    σ_beam stays well above the per-diameter line discretization.
     """
     v = np.linspace(-2.0, 12.0, 4096)
     u_h = 8.0
-    theta = np.deg2rad(1.5)
-    sigma_beam = u_h * theta / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+    theta = np.deg2rad(2.2)
+    # Two-way-pattern beam broadening (D–Z 1993 §5.3): u_h θ_b / (4√ln2).
+    sigma_beam = u_h * theta / (4.0 * np.sqrt(np.log(2.0)))
 
     no_turb = SpectralIntegrator(
         rain_v,
@@ -298,12 +302,12 @@ def test_beam_broadening_is_gaussian_convolution(rain_v):
 
 
 # ----------------------------------------------------------------------
-# Zeng 2023 inertia limits.
+# Zhu 2023 inertia limits.
 # ----------------------------------------------------------------------
 
 def test_inertia_small_stokes_limit():
     """Very small drops → σ_t ≈ σ_air (Gaussian limit)."""
-    model = InertialZeng2023(sigma_air=0.6, epsilon=1e-3, L_o=100.0)
+    model = InertialZhu2023(sigma_air=0.6, epsilon=1e-3, L_o=100.0)
     sigma = model(np.array([0.01, 0.05]))
     assert np.allclose(sigma, 0.6, rtol=1e-3)
 
@@ -311,7 +315,7 @@ def test_inertia_small_stokes_limit():
 def test_inertia_large_stokes_limit():
     """Very large terminal velocity → σ_t ≈ 0 (no-turbulence limit)."""
     # Force a very small eddy scale so Stokes is huge for any drop.
-    model = InertialZeng2023(sigma_air=0.6, epsilon=1e3, L_o=1e-3)
+    model = InertialZhu2023(sigma_air=0.6, epsilon=1e3, L_o=1e-3)
     sigma = model(np.array([5.0]))
     assert sigma[0] < 1e-3
 
@@ -326,9 +330,9 @@ def test_from_params_dispatch():
     t1 = spectra.turbulence.from_params(sigma=0.5)
     assert isinstance(t1, GaussianTurbulence) and t1.sigma_t == 0.5
     t2 = spectra.turbulence.from_params(sigma=0.5, epsilon=1e-3)
-    assert isinstance(t2, InertialZeng2023) and t2.sigma_air == 0.5
+    assert isinstance(t2, InertialZhu2023) and t2.sigma_air == 0.5
     t3 = spectra.turbulence.from_params(epsilon=1e-3)
-    assert isinstance(t3, InertialZeng2023)
+    assert isinstance(t3, InertialZhu2023)
 
 
 # ----------------------------------------------------------------------
@@ -532,3 +536,9 @@ def test_noise_invalid_type_raises(rain_v):
 def test_noise_negative_raises(rain_v):
     with pytest.raises(ValueError):
         _integ_with_noise(rain_v, -1e-3).run()
+
+
+def test_inertial_zeng_alias_is_zhu():
+    """Back-compat: the misattributed pre-2.2.1 name must stay importable
+    and identical to the corrected class."""
+    assert InertialZeng2023 is InertialZhu2023

@@ -5,7 +5,7 @@ build-backend = "maturin"
 
 [project]
 name = "rustmatrix"
-version = "2.2.0"
+version = "2.3.0"
 description = "Rust-backed T-matrix scattering for nonspherical particles (port of pytmatrix)"
 readme = "README.md"
 license = { text = "MIT" }

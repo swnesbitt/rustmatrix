@@ -1,7 +1,7 @@
 # Beam pattern × scene integration
 
 The closed-form beam-broadening width
-$\sigma_\mathrm{beam} = |\mathbf{u}_h|\,\theta_b / (2\sqrt{2\ln 2})$
+$\sigma_\mathrm{beam} = |\mathbf{u}_h|\,\theta_b / (4\sqrt{\ln 2})$
 {cite}`DoviakZrnic1993` assumes every scatterer inside the beam sees
 the same reflectivity and the same wind — a uniform resolution
 volume. When the scene is not uniform (deep convection with

@@ -18,10 +18,17 @@ radar = fall direction**. For an up-looking radar flip the sign of
 
 Finite beamwidth combined with horizontal wind broadens the spectrum
 by a deterministic Gaussian of width
-``σ_beam = |u_h| · θ_b / (2 √(2 ln 2))`` (Doviak & Zrnić 1993, small-θ_b
-vertical-pointing limit). This ``σ_beam`` adds in quadrature to the
-diameter-dependent turbulence width ``σ_t(D)`` when the spectral
-Gaussian kernel is built.
+``σ_beam = |u_h| · θ_b / (4 √(ln 2))`` (Doviak & Zrnić 1993 §5.3,
+small-θ_b vertical-pointing limit; θ_b is the **one-way** half-power
+beamwidth and the ``4√(ln 2) ≈ 3.33`` denominator reflects the
+**two-way** reflectivity weighting ``G²``). This ``σ_beam`` adds in
+quadrature to the diameter-dependent turbulence width ``σ_t(D)`` when
+the spectral Gaussian kernel is built.
+
+.. versionchanged:: 2.3
+   σ_beam previously used ``2 √(2 ln 2) ≈ 2.355`` — the one-way
+   pattern width — overestimating beam broadening by √2. Validated
+   against the explicit two-way beam-sampled path (``beam=``).
 
 ``S_spec`` and ``Z_spec`` are linear in N(D), so a
 :class:`~rustmatrix.hd_mix.HydroMix` is handled by summing per-component
@@ -51,10 +58,9 @@ References
 Doviak, R. J. & Zrnić, D. S. (1993). *Doppler Radar and Weather
 Observations*, 2nd ed., Academic Press. (§5.3 beam-broadening.)
 
-Zeng, Y., Janjić, T., de Lozar, A., Blahak, U., Reich, H., Keil, C.,
-Seifert, A., Hagen, M., Tridon, F., Kneifel, S. (2023). "Interpreting
-Doppler spectra measured by cloud radars using a particle inertia
-model."  *Atmos. Meas. Tech.*, 16, 3727–3757. doi:10.5194/amt-16-3727-2023
+Zhu, Z., Kollias, P., & Yang, F. (2023). "Particle inertial effects on
+radar Doppler spectra simulation." *Atmos. Meas. Tech.*, 16, 3727–3737.
+doi:10.5194/amt-16-3727-2023
 """
 
 from __future__ import annotations
@@ -78,6 +84,7 @@ from ..psd import PSD
 from ..scatterer import Scatterer
 from ..tmatrix_aux import geom_vert_back
 from . import beam  # noqa: F401 — exposes spectra.beam
+from . import range_weighting  # noqa: F401 — exposes spectra.range_weighting
 
 
 # ---------------------------------------------------------------------------
@@ -251,8 +258,8 @@ class GaussianTurbulence(_TurbulenceModel):
         return f"GaussianTurbulence(sigma_t={self.sigma_t})"
 
 
-class InertialZeng2023(_TurbulenceModel):
-    """Particle-inertia-corrected turbulence response (Zeng et al. 2023).
+class InertialZhu2023(_TurbulenceModel):
+    """Particle-inertia-corrected turbulence response (Zhu et al. 2023).
 
     Heavy drops cannot follow small-scale eddies, so their effective
     turbulence broadening is a low-pass-filtered version of the ambient
@@ -283,7 +290,8 @@ class InertialZeng2023(_TurbulenceModel):
 
     References
     ----------
-    Zeng et al. (2023), *Atmos. Meas. Tech.*, 16, 3727.
+    Zhu, Z., Kollias, P., & Yang, F. (2023), *Atmos. Meas. Tech.*, 16,
+    3727–3737. doi:10.5194/amt-16-3727-2023
     """
 
     _g = 9.80665  # m/s²
@@ -315,9 +323,15 @@ class InertialZeng2023(_TurbulenceModel):
 
     def __repr__(self):
         return (
-            f"InertialZeng2023(sigma_air={self.sigma_air}, "
+            f"InertialZhu2023(sigma_air={self.sigma_air}, "
             f"epsilon={self.epsilon}, L_o={self.L_o})"
         )
+
+
+#: Deprecated alias — the class was misattributed to "Zeng et al." before
+#: v2.2.1; the correct reference is Zhu, Kollias & Yang (2023). Kept so
+#: code written against rustmatrix <= 2.2.0 keeps working.
+InertialZeng2023 = InertialZhu2023
 
 
 def _normalise_turbulence(t) -> Callable:
@@ -339,7 +353,8 @@ class turbulence:  # noqa: N801 — namespace
 
     NoTurbulence = NoTurbulence
     GaussianTurbulence = GaussianTurbulence
-    InertialZeng2023 = InertialZeng2023
+    InertialZhu2023 = InertialZhu2023
+    InertialZeng2023 = InertialZhu2023  # deprecated alias
 
     @staticmethod
     def from_params(
@@ -350,13 +365,13 @@ class turbulence:  # noqa: N801 — namespace
     ) -> _TurbulenceModel:
         """Smart constructor.
 
-        * ``epsilon`` supplied ⇒ :class:`InertialZeng2023` (with
+        * ``epsilon`` supplied ⇒ :class:`InertialZhu2023` (with
           ``sigma_air = sigma`` if given, else a default of 0.3 m/s).
         * only ``sigma`` supplied ⇒ :class:`GaussianTurbulence`.
         * both ``None`` (or ``sigma == 0`` and no ε) ⇒ :class:`NoTurbulence`.
         """
         if epsilon is not None:
-            return InertialZeng2023(
+            return InertialZhu2023(
                 sigma_air=sigma if sigma is not None else 0.3,
                 epsilon=epsilon,
                 L_o=L_o,
@@ -527,6 +542,110 @@ class SpectralResult:
         return shim
 
 
+def _derive_observables(
+    v_bins: np.ndarray,
+    S_spec: np.ndarray,
+    Z_spec: np.ndarray,
+    S_spec_f: Optional[np.ndarray],
+    wavelength: float,
+    Kw_sqr: float,
+    noise_h_total: float = 0.0,
+    noise_v_total: float = 0.0,
+) -> SpectralResult:
+    """Derive per-bin spectral observables from S/Z matrices.
+
+    Shared by :class:`SpectralIntegrator` and
+    :mod:`rustmatrix.spectra.range_weighting` so that re-derived
+    observables (e.g. after range-sidelobe convolution) are exactly
+    consistent with directly integrated ones. ``S_spec`` / ``Z_spec``
+    must be signal-only; noise totals (mm⁶ m⁻³ across the grid) are
+    spread uniformly and bias the derived quantities per-bin.
+    """
+    M = v_bins.size
+    sZ_h = np.empty(M)
+    sZ_v = np.empty(M)
+    sZ_dr = np.empty(M)
+    srho_hv = np.empty(M)
+    sdelta_hv = np.empty(M)
+    sLDR = np.empty(M)
+    sKdp = np.empty(M) if S_spec_f is not None else None
+
+    pref = wavelength ** 4 / (np.pi ** 5 * Kw_sqr)
+
+    v_span = float(v_bins[-1] - v_bins[0])
+    noise_psd_h = noise_h_total / v_span if v_span > 0 else 0.0
+    noise_psd_v = noise_v_total / v_span if v_span > 0 else 0.0
+
+    for k in range(M):
+        Z = Z_spec[:, :, k]
+        sigma_h = 2.0 * np.pi * (Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1])
+        sigma_v = 2.0 * np.pi * (Z[0, 0] + Z[0, 1] + Z[1, 0] + Z[1, 1])
+        signal_h = pref * sigma_h
+        signal_v = pref * sigma_v
+        sZ_h[k] = signal_h + noise_psd_h
+        sZ_v[k] = signal_v + noise_psd_v
+        # Z_dr including noise bias (symmetric if noise_h == noise_v).
+        if sZ_v[k] != 0:
+            sZ_dr[k] = sZ_h[k] / sZ_v[k]
+        else:
+            sZ_dr[k] = np.nan
+        a = (Z[2, 2] + Z[3, 3]) ** 2 + (Z[3, 2] - Z[2, 3]) ** 2
+        b = Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1]
+        c = Z[0, 0] + Z[0, 1] + Z[1, 0] + Z[1, 1]
+        if (b * c) > 0:
+            rho_signal = np.sqrt(a / (b * c))
+        else:
+            rho_signal = np.nan
+        # Noise biases ρ_hv by the per-bin SNR: ρ_obs = ρ_sig /
+        # sqrt((1+1/SNR_h)(1+1/SNR_v)). With zero noise this reduces
+        # to ρ_signal exactly.
+        if noise_psd_h > 0 or noise_psd_v > 0:
+            # Guard against 0/0: bins with no signal collapse ρ → 0
+            # (the noise-only limit) rather than overflowing.
+            if signal_h <= 0 or signal_v <= 0:
+                srho_hv[k] = 0.0
+            else:
+                # Bias factor in the noise/signal form; overflow
+                # here means SNR≈0, so ρ→0 is the correct physical
+                # answer — silence the warning and clamp.
+                with np.errstate(over="ignore"):
+                    n_over_s_h = noise_psd_h / signal_h if noise_psd_h > 0 else 0.0
+                    n_over_s_v = noise_psd_v / signal_v if noise_psd_v > 0 else 0.0
+                    bias = np.sqrt((1.0 + n_over_s_h) * (1.0 + n_over_s_v))
+                srho_hv[k] = rho_signal / bias if np.isfinite(bias) else 0.0
+        else:
+            srho_hv[k] = rho_signal
+        sdelta_hv[k] = np.arctan2(Z[2, 3] - Z[3, 2], -Z[2, 2] - Z[3, 3])
+        num_ldr = Z[0, 0] - Z[0, 1] + Z[1, 0] - Z[1, 1]
+        den_ldr = Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1]
+        # LDR: noise adds to the cross-pol (num) and co-pol (den) in
+        # proportion to each channel's noise — same formula as sZ_dr.
+        ldr_num = pref * 2.0 * np.pi * num_ldr + noise_psd_v
+        ldr_den = pref * 2.0 * np.pi * den_ldr + noise_psd_h
+        sLDR[k] = ldr_num / ldr_den if ldr_den != 0 else np.nan
+        if sKdp is not None:
+            Sf = S_spec_f[:, :, k]
+            sKdp[k] = 1e-3 * (180.0 / np.pi) * wavelength * (Sf[1, 1] - Sf[0, 0]).real
+
+    return SpectralResult(
+        v=v_bins,
+        S_spec=S_spec,
+        Z_spec=Z_spec,
+        sZ_h=sZ_h,
+        sZ_v=sZ_v,
+        sZ_dr=sZ_dr,
+        sKdp=sKdp,
+        srho_hv=srho_hv,
+        sdelta_hv=sdelta_hv,
+        sLDR=sLDR,
+        wavelength=wavelength,
+        Kw_sqr=Kw_sqr,
+        noise_h=noise_h_total,
+        noise_v=noise_v_total,
+        _S_spec_forward=S_spec_f,
+    )
+
+
 # ---------------------------------------------------------------------------
 # SpectralIntegrator
 # ---------------------------------------------------------------------------
@@ -563,6 +682,29 @@ class SpectralIntegrator:
         Default 0.
     beamwidth : float
         One-way half-power beamwidth θ_b [rad]. Default 0 (pencil beam).
+        Uses the closed-form Gaussian-mainlobe broadening
+        ``σ_beam = |u_h| θ_b / (2√(2 ln 2))``. Mutually exclusive with
+        ``beam``.
+    beam : :class:`~rustmatrix.spectra.beam.BeamPattern`, optional
+        Explicit antenna pattern — **including sidelobes** — replacing
+        the closed-form σ_beam. The spectrum becomes the two-way
+        pattern-weighted sum over beam samples, each Doppler-shifted by
+        the projection ``(v_t + w) cos θ + u_h sin θ cos φ``, so
+        sidelobe skirts and far-lobe contamination appear without any
+        small-angle assumption. Use :class:`~rustmatrix.spectra.beam.GaussianBeam`
+        to recover the ``beamwidth`` behaviour,
+        :class:`~rustmatrix.spectra.beam.SidelobeFloorBeam` /
+        :class:`~rustmatrix.spectra.beam.TaylorBeam` /
+        :class:`~rustmatrix.spectra.beam.SincSquaredBeam` etc. for
+        sidelobe studies. The scene is horizontally homogeneous by
+        construction; for heterogeneous scenes use
+        :class:`~rustmatrix.spectra.beam.BeamIntegrator`.
+    beam_sampling : dict, optional
+        Keyword arguments forwarded to
+        :meth:`~rustmatrix.spectra.beam.BeamPattern.sample`
+        (``n_theta``, ``n_phi``, ``max_theta``, ``theta_grid``). Use
+        :func:`~rustmatrix.spectra.beam.sidelobe_theta_grid` to resolve
+        far sidelobes economically.
     geometry_backscatter : 6-tuple
         Backscatter geometry. Default :data:`geom_vert_back`.
     geometry_forward : 6-tuple, optional
@@ -580,7 +722,9 @@ class SpectralIntegrator:
         stay signal-only.
     """
 
-    _sigma_beam_fwhm = 2.0 * np.sqrt(2.0 * np.log(2.0))
+    #: σ_beam denominator: the one-way HPBW → two-way-pattern angular
+    #: std conversion, 4√(ln 2) ≈ 3.33 (Doviak & Zrnić 1993 §5.3).
+    _sigma_beam_denom = 4.0 * np.sqrt(np.log(2.0))
 
     def __init__(
         self,
@@ -596,6 +740,8 @@ class SpectralIntegrator:
         w: float = 0.0,
         u_h: float = 0.0,
         beamwidth: float = 0.0,
+        beam=None,
+        beam_sampling: Optional[dict] = None,
         geometry_backscatter: Tuple = geom_vert_back,
         geometry_forward: Optional[Tuple] = None,
         noise=None,
@@ -604,6 +750,18 @@ class SpectralIntegrator:
         self.w = float(w)
         self.u_h = float(abs(u_h))
         self.beamwidth = float(beamwidth)
+        if beam is not None and self.beamwidth > 0:
+            raise ValueError(
+                "Pass either `beamwidth` (closed-form Gaussian broadening) "
+                "or `beam` (explicit pattern with sidelobes), not both."
+            )
+        self.beam = beam
+        if beam is not None:
+            theta_s, phi_s, w_s = beam.sample(**(beam_sampling or {}))
+            keep = w_s > 0.0
+            self._beam_samples = (theta_s[keep], phi_s[keep], w_s[keep])
+        else:
+            self._beam_samples = None
         self.geometry_backscatter = tuple(geometry_backscatter)
         self.geometry_forward = (
             tuple(geometry_forward) if geometry_forward is not None else None
@@ -632,8 +790,8 @@ class SpectralIntegrator:
         if self.v_bins.size < 2:
             raise ValueError("v_bins must have at least 2 points.")
 
-        # --- beam-broadening variance ---
-        self.sigma_beam = self.u_h * self.beamwidth / self._sigma_beam_fwhm
+        # --- beam-broadening variance (two-way pattern) ---
+        self.sigma_beam = self.u_h * self.beamwidth / self._sigma_beam_denom
 
         # --- resolve per-component kinematics ---
         if isinstance(source, HydroMix):
@@ -720,14 +878,8 @@ class SpectralIntegrator:
         N_D = np.atleast_1d(psd(D))  # shape (N_D,)
         v_t = np.atleast_1d(np.asarray(fall_speed_fn(D), dtype=float))
         sigma_t = np.atleast_1d(np.asarray(turb_fn(D), dtype=float))
-        sigma_eff = np.sqrt(sigma_t ** 2 + self.sigma_beam ** 2)  # (N_D,)
-
-        # Expected velocity for each diameter (positive-downward).
-        v_exp = v_t + self.w  # (N_D,)
 
         v = self.v_bins  # (M,)
-        # Per-bin kernel K(v_k, D_i), shape (M, N_D).
-        diff = v[:, None] - v_exp[None, :]
         # Compute per-bin local widths once — used both for the delta-bin
         # path and for the narrow-Gaussian threshold.
         dv_edge = np.diff(v)
@@ -735,24 +887,37 @@ class SpectralIntegrator:
         local_width[1:-1] = 0.5 * (dv_edge[:-1] + dv_edge[1:])
         local_width[0] = dv_edge[0]
         local_width[-1] = dv_edge[-1]
-        # Route to the integral-preserving delta path whenever the
-        # Gaussian kernel is too narrow to be resolved by the grid
-        # (σ below half the median bin width). Evaluating a needle-like
-        # Gaussian at bin centers undersamples it; binning the whole
-        # power into the nearest bin gives the correct ∫sZ_h dv.
+        # The delta path is taken whenever the Gaussian kernel is too
+        # narrow to be resolved by the grid (σ below half the median bin
+        # width). Evaluating a needle-like Gaussian at bin centers
+        # undersamples it; binning the whole power into the nearest bin
+        # gives the correct ∫sZ_h dv.
         dv_median = float(np.median(local_width))
-        delta_sigma = sigma_eff < 0.5 * dv_median
-        K = np.zeros((v.size, D.size), dtype=float)
-        if np.any(~delta_sigma):
-            s = sigma_eff[~delta_sigma]
-            K[:, ~delta_sigma] = (
-                1.0 / (np.sqrt(2.0 * np.pi) * s)
-            ) * np.exp(-0.5 * (diff[:, ~delta_sigma] / s) ** 2)
-        if np.any(delta_sigma):
-            for idx_D in np.where(delta_sigma)[0]:
-                k = int(np.argmin(np.abs(v - v_exp[idx_D])))
-                if local_width[k] > 0:
-                    K[k, idx_D] = 1.0 / local_width[k]
+
+        if self._beam_samples is not None:
+            # Explicit beam pattern (with sidelobes): the kernel is the
+            # two-way-pattern-weighted sum over beam samples, each with
+            # its own velocity projection. Turbulence σ_t is the only
+            # per-diameter width — beam broadening is now geometric.
+            K = self._beam_kernel(v_t, sigma_t, local_width, dv_median)
+        else:
+            sigma_eff = np.sqrt(sigma_t ** 2 + self.sigma_beam ** 2)  # (N_D,)
+            # Expected velocity for each diameter (positive-downward).
+            v_exp = v_t + self.w  # (N_D,)
+            # Per-bin kernel K(v_k, D_i), shape (M, N_D).
+            diff = v[:, None] - v_exp[None, :]
+            delta_sigma = sigma_eff < 0.5 * dv_median
+            K = np.zeros((v.size, D.size), dtype=float)
+            if np.any(~delta_sigma):
+                s = sigma_eff[~delta_sigma]
+                K[:, ~delta_sigma] = (
+                    1.0 / (np.sqrt(2.0 * np.pi) * s)
+                ) * np.exp(-0.5 * (diff[:, ~delta_sigma] / s) ** 2)
+            if np.any(delta_sigma):
+                for idx_D in np.where(delta_sigma)[0]:
+                    k = int(np.argmin(np.abs(v - v_exp[idx_D])))
+                    if local_width[k] > 0:
+                        K[k, idx_D] = 1.0 / local_width[k]
 
         # Trapezoidal weights along D.
         w_D = np.empty_like(D)
@@ -770,10 +935,68 @@ class SpectralIntegrator:
         return np.einsum("pqd,md->pqm", table, weight)
 
     # ------------------------------------------------------------------
+    def _beam_kernel(self, v_t, sigma_t, local_width, dv_median):
+        """Velocity kernel ``K (M, N_D)`` for an explicit beam pattern.
+
+        For each beam sample ``s`` at ``(θ_s, φ_s)`` with two-way weight
+        ``w_s``, the per-diameter spectral line sits at
+
+            v_exp = (v_t + w) cos θ_s + u_h sin θ_s cos φ_s
+
+        and has width σ_t(D) (turbulence only — beam broadening is
+        carried by the sample geometry itself, with no small-angle
+        approximation). The kernel is the w_s-weighted sum of these
+        Gaussians; per-diameter lines too narrow for the velocity grid
+        are binned into the nearest cell, preserving ∫ sZ dv.
+        Samples are processed in chunks to bound the (chunk, M, N_D)
+        temporary.
+        """
+        theta_s, phi_s, w_s = self._beam_samples
+        v = self.v_bins
+        M = v.size
+        ND = v_t.size
+        ct = np.cos(theta_s)                     # (S,)
+        proj = self.u_h * np.sin(theta_s) * np.cos(phi_s)  # (S,)
+
+        delta_sigma = sigma_t < 0.5 * dv_median  # (N_D,)
+        wide = ~delta_sigma
+        K = np.zeros((M, ND), dtype=float)
+        s_wide = sigma_t[wide]
+
+        chunk = max(1, int(4_000_000 // max(M * ND, 1)))
+        S = theta_s.size
+        for i0 in range(0, S, chunk):
+            sl = slice(i0, min(i0 + chunk, S))
+            v_exp = (v_t[None, :] + self.w) * ct[sl, None] + proj[sl, None]
+            if wide.any():
+                diff = v[None, :, None] - v_exp[:, None, wide]  # (s, M, NDw)
+                g = (1.0 / (np.sqrt(2.0 * np.pi) * s_wide)) * np.exp(
+                    -0.5 * (diff / s_wide) ** 2
+                )
+                K[:, wide] += np.einsum("smd,s->md", g, w_s[sl])
+            if delta_sigma.any():
+                for d_idx in np.where(delta_sigma)[0]:
+                    nearest = np.argmin(
+                        np.abs(v[None, :] - v_exp[:, d_idx:d_idx + 1]), axis=1
+                    )  # (s,)
+                    lw = local_width[nearest]
+                    ok = lw > 0
+                    np.add.at(
+                        K[:, d_idx], nearest[ok], w_s[sl][ok] / lw[ok]
+                    )
+        return K
+
+    # ------------------------------------------------------------------
     def _range_warning(self):
         """Emit UserWarning if the v_bins grid is too narrow to hold the
         bulk of the spectral power."""
         # Determine expected min/max of v_exp ± 3 σ_eff across all components.
+        # With an explicit beam the spectrum additionally extends by the
+        # largest horizontal-wind projection through the sampled cone.
+        if self._beam_samples is not None:
+            beam_shift = self.u_h * float(np.sin(np.max(self._beam_samples[0])))
+        else:
+            beam_shift = 0.0
         lo_all, hi_all = [], []
         if self._single_kin is not None:
             sc = self.source
@@ -792,7 +1015,7 @@ class SpectralIntegrator:
                 sigma_eff = np.sqrt(turb(D) ** 2 + self.sigma_beam ** 2)
                 lo_all.append(np.min(v_exp - 3 * sigma_eff))
                 hi_all.append(np.max(v_exp + 3 * sigma_eff))
-        lo, hi = min(lo_all), max(hi_all)
+        lo, hi = min(lo_all) - beam_shift, max(hi_all) + beam_shift
         v_lo, v_hi = self.v_bins[0], self.v_bins[-1]
         if lo < v_lo or hi > v_hi:
             warnings.warn(
@@ -851,91 +1074,19 @@ class SpectralIntegrator:
             wavelength = mix.wavelength
             Kw_sqr = mix.Kw_sqr
 
-        # Derive per-bin observables.
-        sZ_h = np.empty(M)
-        sZ_v = np.empty(M)
-        sZ_dr = np.empty(M)
-        srho_hv = np.empty(M)
-        sdelta_hv = np.empty(M)
-        sLDR = np.empty(M)
-        sKdp = np.empty(M) if geom_f is not None else None
-
-        pref = wavelength ** 4 / (np.pi ** 5 * Kw_sqr)
-
-        # Resolve system-noise spec now that λ is known, and spread it
-        # uniformly across the velocity grid (units: mm⁶ m⁻³ / (m/s)).
+        # Resolve system-noise spec now that λ is known, then derive the
+        # per-bin observables via the shared helper (also used by
+        # spectra.range_weighting for exact consistency).
         noise_h_total, noise_v_total = _resolve_noise(self._noise_spec, wavelength)
-        v_span = float(self.v_bins[-1] - self.v_bins[0])
-        noise_psd_h = noise_h_total / v_span if v_span > 0 else 0.0
-        noise_psd_v = noise_v_total / v_span if v_span > 0 else 0.0
-
-        for k in range(M):
-            Z = Z_spec[:, :, k]
-            sigma_h = 2.0 * np.pi * (Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1])
-            sigma_v = 2.0 * np.pi * (Z[0, 0] + Z[0, 1] + Z[1, 0] + Z[1, 1])
-            signal_h = pref * sigma_h
-            signal_v = pref * sigma_v
-            sZ_h[k] = signal_h + noise_psd_h
-            sZ_v[k] = signal_v + noise_psd_v
-            # Z_dr including noise bias (symmetric if noise_h == noise_v).
-            if sZ_v[k] != 0:
-                sZ_dr[k] = sZ_h[k] / sZ_v[k]
-            else:
-                sZ_dr[k] = np.nan
-            a = (Z[2, 2] + Z[3, 3]) ** 2 + (Z[3, 2] - Z[2, 3]) ** 2
-            b = Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1]
-            c = Z[0, 0] + Z[0, 1] + Z[1, 0] + Z[1, 1]
-            if (b * c) > 0:
-                rho_signal = np.sqrt(a / (b * c))
-            else:
-                rho_signal = np.nan
-            # Noise biases ρ_hv by the per-bin SNR: ρ_obs = ρ_sig /
-            # sqrt((1+1/SNR_h)(1+1/SNR_v)). With zero noise this reduces
-            # to ρ_signal exactly.
-            if noise_psd_h > 0 or noise_psd_v > 0:
-                # Guard against 0/0: bins with no signal collapse ρ → 0
-                # (the noise-only limit) rather than overflowing.
-                if signal_h <= 0 or signal_v <= 0:
-                    srho_hv[k] = 0.0
-                else:
-                    # Bias factor in the noise/signal form; overflow
-                    # here means SNR≈0, so ρ→0 is the correct physical
-                    # answer — silence the warning and clamp.
-                    with np.errstate(over="ignore"):
-                        n_over_s_h = noise_psd_h / signal_h if noise_psd_h > 0 else 0.0
-                        n_over_s_v = noise_psd_v / signal_v if noise_psd_v > 0 else 0.0
-                        bias = np.sqrt((1.0 + n_over_s_h) * (1.0 + n_over_s_v))
-                    srho_hv[k] = rho_signal / bias if np.isfinite(bias) else 0.0
-            else:
-                srho_hv[k] = rho_signal
-            sdelta_hv[k] = np.arctan2(Z[2, 3] - Z[3, 2], -Z[2, 2] - Z[3, 3])
-            num_ldr = Z[0, 0] - Z[0, 1] + Z[1, 0] - Z[1, 1]
-            den_ldr = Z[0, 0] - Z[0, 1] - Z[1, 0] + Z[1, 1]
-            # LDR: noise adds to the cross-pol (num) and co-pol (den) in
-            # proportion to each channel's noise — same formula as sZ_dr.
-            ldr_num = pref * 2.0 * np.pi * num_ldr + noise_psd_v
-            ldr_den = pref * 2.0 * np.pi * den_ldr + noise_psd_h
-            sLDR[k] = ldr_num / ldr_den if ldr_den != 0 else np.nan
-            if sKdp is not None:
-                Sf = S_spec_f[:, :, k]
-                sKdp[k] = 1e-3 * (180.0 / np.pi) * wavelength * (Sf[1, 1] - Sf[0, 0]).real
-
-        return SpectralResult(
-            v=self.v_bins.copy(),
-            S_spec=S_spec,
-            Z_spec=Z_spec,
-            sZ_h=sZ_h,
-            sZ_v=sZ_v,
-            sZ_dr=sZ_dr,
-            sKdp=sKdp,
-            srho_hv=srho_hv,
-            sdelta_hv=sdelta_hv,
-            sLDR=sLDR,
-            wavelength=wavelength,
-            Kw_sqr=Kw_sqr,
-            noise_h=noise_h_total,
-            noise_v=noise_v_total,
-            _S_spec_forward=S_spec_f,
+        return _derive_observables(
+            self.v_bins.copy(),
+            S_spec,
+            Z_spec,
+            S_spec_f,
+            wavelength,
+            Kw_sqr,
+            noise_h_total,
+            noise_v_total,
         )
 
 
@@ -943,11 +1094,13 @@ __all__ = [
     "fall_speed",
     "turbulence",
     "beam",
+    "range_weighting",
     "SpectralIntegrator",
     "SpectralResult",
     "NoTurbulence",
     "GaussianTurbulence",
-    "InertialZeng2023",
+    "InertialZhu2023",
+    "InertialZeng2023",  # deprecated alias
     "atlas_srivastava_sekhon_1973",
     "brandes_et_al_2002",
     "beard_1976",

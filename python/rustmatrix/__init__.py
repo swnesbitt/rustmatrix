@@ -37,7 +37,7 @@ scatter
     Angular-integrated scattering helpers (σ_sca, σ_ext, ω, g, LDR).
 spectra
     Doppler and polarimetric spectra — :class:`SpectralIntegrator` with
-    fall-speed presets, turbulence models (including Zeng 2023 particle
+    fall-speed presets, turbulence models (including Zhu 2023 particle
     inertia), and beam broadening.
 refractive
     Refractive-index helpers (Maxwell-Garnett, Bruggeman, tabulated

@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://pypi.org/project/rustmatrix/"><img src="https://img.shields.io/pypi/v/rustmatrix.svg" alt="PyPI"></a>
+  <a href="https://pypi.org/project/rustmatrix/"><img src="https://img.shields.io/pypi/pyversions/rustmatrix.svg" alt="Python versions"></a>
   <a href="https://crates.io/crates/rustmatrix"><img src="https://img.shields.io/crates/v/rustmatrix.svg" alt="crates.io"></a>
   <a href="https://docs.rs/rustmatrix"><img src="https://img.shields.io/docsrs/rustmatrix" alt="docs.rs"></a>
   <a href="https://rustmatrix.readthedocs.io"><img src="https://img.shields.io/badge/docs-rustmatrix.readthedocs.io-blue.svg" alt="docs"></a>
@@ -17,8 +18,9 @@ drop-in replacement for the numerical core of
 [pytmatrix](https://github.com/jleinonen/pytmatrix), with
 substantially faster orientation averaging, parallel PSD integration,
 hydrometeor mixtures (`HydroMix`), and a full Doppler + polarimetric
-spectra engine (`rustmatrix.spectra`). Targets **Python 3.9–3.13**
-via ABI3 wheels.
+spectra engine (`rustmatrix.spectra`). Targets **Python 3.9+**
+(one abi3 wheel per platform), with native support for free-threaded
+CPython 3.14t.
 
 Existing code that uses `pytmatrix.tmatrix.Scatterer`, `pytmatrix.psd`,
 `pytmatrix.radar`, `pytmatrix.refractive`, or `pytmatrix.tmatrix_aux`
@@ -40,9 +42,10 @@ crate directly from Rust without the Python wrapper.
 pip install rustmatrix
 ```
 
-Pre-built ABI3 wheels for CPython 3.8+ ship for macOS (arm64, x86_64),
-Linux (manylinux x86_64, aarch64), and Windows x64. For source builds
-or dev installs, see
+Pre-built abi3 wheels for CPython 3.9+ ship for macOS (arm64, x86_64),
+Linux (manylinux x86_64, aarch64), and Windows x64, plus dedicated
+free-threaded (`cp314t`) wheels for the same platforms. For source
+builds or dev installs, see
 [the install guide](https://rustmatrix.readthedocs.io/en/latest/install.html).
 
 ## Quickstart
@@ -65,8 +68,9 @@ Full walkthrough in the
 ## What's here
 
 * **Core T-matrix solver** — Mishchenko's Fortran kernel, ported to
-  Rust with the GIL released and `rayon`-parallel orientation
-  averaging.
+  Rust. Every entrypoint releases the GIL, with `rayon`-parallel
+  batch tabulation and thread-safe handles for Python-side
+  parallelism (see [Performance](#performance)).
 * **HydroMix** — combine multiple species (rain + ice + graupel) into
   a single Scatterer-shaped object.
 * **Doppler + polarimetric spectra** — `SpectralIntegrator` with
@@ -74,8 +78,14 @@ Full walkthrough in the
   particle-inertia), beam broadening, optional system noise.
 * **Pattern × scene integration** — `spectra.beam` for non-uniform
   beams where the closed-form σ_beam breaks down.
-* **14 reproducible tutorials** covering published results from
-  Kollias 2002 through Lakshmi 2024.
+* **Sidelobes, angular and range** — analytic antenna patterns with
+  sidelobes (Airy, sinc², parabolic taper, Taylor n̄, floor envelope)
+  pluggable into `SpectralIntegrator(beam=...)`, plus
+  pulse-compression range-sidelobe convolution
+  (`spectra.range_weighting`).
+* **15 reproducible tutorials** covering published results from
+  Kollias 2002 through Lakshmi 2024, plus a 915 MHz profiler
+  sidelobe study.
 
 ## Performance
 
@@ -101,7 +111,7 @@ See
 for dev install, tests, style, and release flow.
 
 ```bash
-pytest tests/                                 # Python (97 tests)
+pytest tests/                                 # Python test suite
 cargo test --lib --release                    # Rust crate
 cargo fmt --all && cargo clippy --all-targets -- -D warnings
 ```

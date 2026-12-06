@@ -13,7 +13,9 @@ is broadened by two distinct mechanisms:
   to the line-of-sight. Integrated across the beam pattern, a
   horizontal wind ``u_h`` and one-way half-power beamwidth ``θ_b``
   produces a deterministic spectral broadening of width
-  ``σ_beam = |u_h| · θ_b / (2 √(2 ln 2))`` (Doviak & Zrnić 1993, §5.3).
+  ``σ_beam = |u_h| · θ_b / (4 √(ln 2))`` (Doviak & Zrnić 1993, §5.3;
+  the 4√(ln 2) ≈ 3.33 denominator converts the one-way HPBW to the
+  two-way-pattern angular width).
 
 Both widths add in quadrature: ``σ_eff² = σ_t² + σ_beam²``. Their
 effect on the first moment (mean Doppler velocity) is small — they
@@ -59,7 +61,7 @@ SIGMA_T_SQ = 0.5                    # [m²/s²] turbulent variance
 SIGMA_T = float(np.sqrt(SIGMA_T_SQ))
 U_H_LIST = (0.0, 5.0, 10.0, 20.0)   # [m/s] horizontal wind sweep
 V_MIN, V_MAX, N_BINS = -1.0, 14.0, 1024
-FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
+SIGMA_BEAM_DENOM = 4.0 * np.sqrt(np.log(2.0))  # one-way HPBW -> two-way sigma
 
 
 # --- scatterer setup --------------------------------------------------------
@@ -129,7 +131,7 @@ def main() -> None:
         for u_h in U_H_LIST:
             r = run_case(rain, u_h=u_h, hpbw_rad=theta)
             mu, sig = moments(r.v, r.sZ_h)
-            sig_beam = u_h * theta / FWHM
+            sig_beam = u_h * theta / SIGMA_BEAM_DENOM
             sig_predicted = float(np.sqrt(sig_ref ** 2 + sig_beam ** 2))
             bias = mu - mu_ref
             rows.append((theta_deg, u_h, sig_beam, sig_predicted,

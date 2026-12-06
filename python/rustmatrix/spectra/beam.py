@@ -5,9 +5,11 @@ solid-angle weighted sum of per-pixel spectra. For a homogeneous scene
 across the beam, turbulence and fall speeds independent of position,
 and horizontal wind in the beam this reduces to the closed-form
 
-    σ_beam = |u_h| · θ_b / (2 √(2 ln 2))
+    σ_beam = |u_h| · θ_b / (4 √(ln 2))
 
-that :class:`~rustmatrix.spectra.SpectralIntegrator` already builds in
+(θ_b the one-way HPBW; the denominator reflects the two-way ``G²``
+reflectivity weighting) that
+:class:`~rustmatrix.spectra.SpectralIntegrator` already builds in
 through its ``u_h`` / ``beamwidth`` arguments. For a **heterogeneous**
 scene — isolated convective cells, updraft/downdraft couplets,
 horizontal reflectivity gradients — the analytic formula fails: the
@@ -17,14 +19,31 @@ integral.
 
 This module provides the pieces needed for that integral:
 
-* :class:`BeamPattern` base and three concrete subclasses:
+* :class:`BeamPattern` base and concrete subclasses:
 
   - :class:`GaussianBeam` — canonical well-tapered main-lobe; no
     sidelobes.
   - :class:`AiryBeam` — uniform circular aperture pattern
     ``[2 J₁(x)/x]²`` with realistic sidelobes (first at −17.6 dB).
+  - :class:`ParabolicTaperBeam` — ``(1−r²)^p`` tapered circular
+    aperture: first sidelobe −24.6 dB (p=1) or −30.6 dB (p=2).
+  - :class:`TaylorBeam` — circular Taylor n̄ pattern with a *design*
+    sidelobe level (e.g. −28 dB), matching vendor antenna specs.
+  - :class:`SincSquaredBeam` — uniform line/rectangular aperture cut
+    ``(sin x / x)²``, first sidelobe −13.3 dB (slotted waveguides,
+    profiler arrays).
+  - :class:`SidelobeFloorBeam` — Gaussian main lobe plus a constant
+    far-sidelobe floor: the two-knob envelope model used in most
+    sidelobe-contamination sensitivity studies.
   - :class:`TabulatedBeam` — user-supplied ``(θ, gain)`` samples, for
-    measured patterns or Taylor tapers.
+    measured patterns.
+
+  All ``gain`` values are **one-way** power patterns; sampling weights
+  square them, so a −25 dB one-way sidelobe contributes at −50 dB
+  two-way. :meth:`BeamPattern.first_sidelobe_db` reports the realised
+  first-sidelobe level, and :func:`sidelobe_theta_grid` builds a
+  non-uniform θ grid dense enough to resolve lobes out to tens of
+  beamwidths.
 
 * :class:`Scene` — spatial fields ``Z_dBZ(x,y,z)``, ``w(x,y,z)``,
   ``u_h(x,y,z)`` that the integrator evaluates at each beam sample.
@@ -127,6 +146,102 @@ def _j1(x):
     return out
 
 
+def _j0(x):
+    """Bessel function of the first kind, order 0 (A&S 9.4.1 / 9.4.3)."""
+    x = np.asarray(x, dtype=float)
+    out = np.empty_like(x)
+    small = np.abs(x) <= 3.0
+    xs = x[small]
+    t = (xs / 3.0) ** 2
+    out[small] = (
+        1.0
+        - 2.2499997 * t
+        + 1.2656208 * t ** 2
+        - 0.3163866 * t ** 3
+        + 0.0444479 * t ** 4
+        - 0.0039444 * t ** 5
+        + 0.0002100 * t ** 6
+    )
+    xa = np.abs(x[~small])
+    y = 3.0 / xa
+    f0 = (
+        0.79788456
+        - 0.00000077 * y
+        - 0.00552740 * y ** 2
+        - 0.00009512 * y ** 3
+        + 0.00137237 * y ** 4
+        - 0.00072805 * y ** 5
+        + 0.00014476 * y ** 6
+    )
+    theta0 = (
+        xa - 0.78539816
+        - 0.04166397 * y
+        - 0.00003954 * y ** 2
+        + 0.00262573 * y ** 3
+        - 0.00054125 * y ** 4
+        - 0.00029333 * y ** 5
+        + 0.00013558 * y ** 6
+    )
+    out[~small] = f0 * np.cos(theta0) / np.sqrt(xa)
+    return out
+
+
+def _jn(n: int, x):
+    """Bessel J_n for small integer order (n = 2 or 3).
+
+    Upward recurrence ``J_{k+1} = (2k/x) J_k − J_{k−1}`` from the A&S
+    polynomial J₀/J₁, with a power-series switch below |x| = 0.25 where
+    the recurrence loses accuracy.
+    """
+    if n not in (2, 3):
+        raise ValueError("_jn supports n = 2 or 3 only.")
+    x = np.asarray(x, dtype=float)
+    out = np.empty_like(x)
+    small = np.abs(x) < 0.25
+    xs = x[small]
+    if n == 2:
+        out[small] = (xs ** 2 / 8.0) * (1.0 - xs ** 2 / 12.0 + xs ** 4 / 384.0)
+    else:
+        out[small] = (xs ** 3 / 48.0) * (1.0 - xs ** 2 / 16.0 + xs ** 4 / 640.0)
+    xl = x[~small]
+    j0, j1 = _j0(xl), _j1(xl)
+    j2 = (2.0 / xl) * j1 - j0
+    if n == 2:
+        out[~small] = j2
+    else:
+        out[~small] = (4.0 / xl) * j2 - j1
+    return out
+
+
+#: First ten positive zeros of J₁ — used by :class:`TaylorBeam`
+#: (zeros of the Airy factor ``2 J₁(x)/x``). Supports n̄ ≤ 10.
+_J1_ZEROS = np.array([
+    3.8317059702, 7.0155866698, 10.1734681351, 13.3236919363,
+    16.4706300509, 19.6158585105, 22.7600843806, 25.9036720876,
+    29.0468285349, 32.1896799110,
+])
+
+
+def _bisect_halfpower(gain_of_x: Callable, x_hi: float) -> float:
+    """Solve ``gain_of_x(x) = 0.5`` on (0, x_hi) by bisection.
+
+    ``gain_of_x`` must be 1 at x = 0 and decrease monotonically through
+    0.5 before ``x_hi`` (i.e. ``x_hi`` is inside the main lobe, at or
+    before the first null).
+    """
+    lo, hi = 1e-9, float(x_hi)
+    g_hi = float(gain_of_x(np.array([hi]))[0])
+    if g_hi > 0.5:
+        raise ValueError("Half-power point not bracketed — raise x_hi.")
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if float(gain_of_x(np.array([mid]))[0]) > 0.5:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 # ---------------------------------------------------------------------------
 # Beam patterns
 # ---------------------------------------------------------------------------
@@ -149,48 +264,95 @@ class BeamPattern:
 
     hpbw: float
 
+    #: Default outer sampling cone in multiples of ``hpbw``. Sidelobe
+    #: patterns override this so :meth:`sample` reaches past the main
+    #: lobe without the caller having to remember ``max_theta``.
+    default_max_theta_over_hpbw: float = 3.0
+
     def gain(self, theta):
         raise NotImplementedError
+
+    def _default_max_theta(self) -> float:
+        return min(self.default_max_theta_over_hpbw * self.hpbw, 0.5 * np.pi)
 
     def sample(
         self,
         n_theta: int = 32,
         n_phi: int = 24,
         max_theta: Optional[float] = None,
+        theta_grid=None,
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return ``(theta, phi, weight)`` flat arrays on the beam cone.
 
         Parameters
         ----------
         n_theta, n_phi : int
-            Number of polar / azimuthal samples. The default 32 × 24 is
-            generally enough to recover the analytic σ_beam to ~1 %.
+            Number of polar / azimuthal samples when ``theta_grid`` is
+            not given. The default 32 × 24 is generally enough to
+            recover the analytic σ_beam to ~1 % for mainlobe-only
+            patterns. For sidelobe patterns sampled far out, prefer an
+            explicit ``theta_grid`` from :func:`sidelobe_theta_grid`.
         max_theta : float, optional
-            Outer cone half-angle [rad]. Default ``3 × hpbw`` —
-            captures >99.9 % of a Gaussian two-way pattern and a few
-            Airy sidelobes.
+            Outer cone half-angle [rad]. Default
+            ``default_max_theta_over_hpbw × hpbw`` (3 for mainlobe-only
+            patterns; larger for sidelobe patterns), capped at π/2.
+        theta_grid : array_like, optional
+            Explicit, strictly increasing polar-angle samples [rad]
+            starting at 0 — may be non-uniform (dense in the main lobe,
+            coarse in the far sidelobes). Overrides ``n_theta`` /
+            ``max_theta``.
 
         Notes
         -----
-        Weights are two-way, ``G²(θ) sin θ``, normalized so they sum
+        Weights are two-way, ``G²(θ) sin θ Δθ Δφ`` with local
+        (trapezoidal) Δθ on non-uniform grids, normalized so they sum
         to 1. The line-of-sight velocity projection is the *only*
         thing that knows about φ, so for a circularly symmetric beam
         the azimuth integration is exactly Simpson's rule on a
         periodic grid.
         """
-        if max_theta is None:
-            max_theta = 3.0 * self.hpbw
-        theta_1d = np.linspace(0.0, max_theta, n_theta)
+        if theta_grid is not None:
+            theta_1d = np.asarray(theta_grid, dtype=float).ravel()
+            if theta_1d[0] != 0.0 or np.any(np.diff(theta_1d) <= 0):
+                raise ValueError(
+                    "theta_grid must start at 0 and be strictly increasing."
+                )
+            dtheta = np.empty_like(theta_1d)
+            d = np.diff(theta_1d)
+            dtheta[1:-1] = 0.5 * (d[:-1] + d[1:])
+            dtheta[0] = 0.5 * d[0]
+            dtheta[-1] = 0.5 * d[-1]
+        else:
+            if max_theta is None:
+                max_theta = self._default_max_theta()
+            theta_1d = np.linspace(0.0, max_theta, n_theta)
+            dtheta = np.full_like(theta_1d, theta_1d[1] - theta_1d[0])
         phi_1d = np.linspace(0.0, 2.0 * np.pi, n_phi, endpoint=False)
         TH, PH = np.meshgrid(theta_1d, phi_1d, indexing="ij")
+        DT, _ = np.meshgrid(dtheta, phi_1d, indexing="ij")
         G = self.gain(TH)
-        dtheta = theta_1d[1] - theta_1d[0]
         dphi = 2.0 * np.pi / n_phi
-        w = (G ** 2) * np.sin(TH) * dtheta * dphi
+        w = (G ** 2) * np.sin(TH) * DT * dphi
         total = w.sum()
         if total > 0:
             w = w / total
         return TH.ravel(), PH.ravel(), w.ravel()
+
+    def first_sidelobe_db(self, n_scan: int = 20000) -> float:
+        """One-way level [dB] of the first sidelobe, found numerically.
+
+        Scans the pattern from boresight to the sampling cone, locates
+        the first local minimum (null) and returns ``10 log₁₀`` of the
+        maximum gain beyond it. Returns ``-inf`` for patterns with no
+        sidelobes inside the cone (e.g. :class:`GaussianBeam`).
+        """
+        theta = np.linspace(0.0, self._default_max_theta(), n_scan)[1:]
+        g = self.gain(theta)
+        falling = np.where(np.diff(g) > 0)[0]
+        if falling.size == 0:
+            return float("-inf")
+        first_null = falling[0]
+        return float(10.0 * np.log10(np.max(g[first_null:])))
 
     def __repr__(self):
         return f"{type(self).__name__}(hpbw={self.hpbw:.4g} rad)"
@@ -245,6 +407,261 @@ class AiryBeam(BeamPattern):
         nz = x != 0.0
         out[nz] = (2.0 * _j1(x[nz]) / x[nz]) ** 2
         return out
+
+
+class ParabolicTaperBeam(BeamPattern):
+    """Circular aperture with parabolic illumination taper ``(1−r²)^p``.
+
+    The one-way field pattern is the lambda function
+    ``Λ_{p+1}(x) = (p+1)! (2/x)^{p+1} J_{p+1}(x)`` with ``x = α sin θ``;
+    the power pattern is its square. Canonical first-sidelobe levels:
+
+    ======  ==================  =======================
+    ``p``   first sidelobe      mainlobe vs uniform
+    ======  ==================  =======================
+    1       −24.6 dB            ~15 % wider
+    2       −30.6 dB            ~27 % wider
+    ======  ==================  =======================
+
+    A good "generic tapered dish" between the Airy worst case and a
+    Taylor design pattern.
+
+    Parameters
+    ----------
+    hpbw : float
+        One-way half-power beamwidth [rad].
+    p : int
+        Taper exponent, 1 or 2. Default 1.
+    """
+
+    default_max_theta_over_hpbw = 8.0
+
+    #: First null of J₂ and J₃ (bracket for the half-power bisection).
+    _FIRST_NULL = {1: 5.1356223, 2: 6.3801619}
+
+    def __init__(self, hpbw: float, p: int = 1):
+        if p not in (1, 2):
+            raise ValueError("ParabolicTaperBeam supports p = 1 or 2.")
+        self.hpbw = float(hpbw)
+        self.p = int(p)
+        x_half = _bisect_halfpower(self._gain_of_x, self._FIRST_NULL[p])
+        self.alpha = x_half / np.sin(self.hpbw / 2.0)
+
+    def _gain_of_x(self, x):
+        x = np.asarray(x, dtype=float)
+        n = self.p + 1
+        fact = 2.0 if n == 2 else 6.0  # n!
+        out = np.ones_like(x)
+        nz = x != 0.0
+        lam = fact * (2.0 / x[nz]) ** n * _jn(n, x[nz])
+        out[nz] = lam ** 2
+        return out
+
+    def gain(self, theta):
+        theta = np.asarray(theta, dtype=float)
+        return self._gain_of_x(self.alpha * np.sin(theta))
+
+
+class TaylorBeam(BeamPattern):
+    """Circular Taylor n̄ pattern with a design sidelobe level.
+
+    The standard dish-antenna *design* model (Taylor 1960; Hansen
+    2009): the inner ``n̄ − 1`` sidelobes are held near a specified
+    level ``sll_db`` and the pattern then decays like the Airy
+    envelope. Because vendors quote exactly this number, a spec-sheet
+    antenna ("−28 dB first sidelobe") maps directly onto
+    ``TaylorBeam(hpbw, sll_db=-28)``.
+
+    The field pattern is the Airy factor with its inner zeros moved:
+
+    ``F(x) = [2J₁(x)/x] · Π_{n<n̄} (1 − x²/z_n²) / (1 − x²/j_n²)``
+
+    where ``j_n`` are the J₁ zeros and
+    ``z_n = j_n̄ √((A² + (n−½)²)/(A² + (n̄−½)²))`` with
+    ``A = arccosh(10^{−sll/20})/π``. Power pattern ``G = F²``.
+
+    Parameters
+    ----------
+    hpbw : float
+        One-way half-power beamwidth [rad].
+    sll_db : float
+        Design one-way sidelobe level [dB], negative. Default −28.
+    nbar : int
+        Number of near-in lobes held at the design level, 2–9.
+        Default 4. Small ``nbar`` with a very low ``sll_db`` is
+        rejected (the zero-dilation factor must stay ≥ 1).
+    """
+
+    default_max_theta_over_hpbw = 8.0
+
+    def __init__(self, hpbw: float, sll_db: float = -28.0, nbar: int = 4):
+        if sll_db >= 0:
+            raise ValueError("sll_db must be negative (e.g. -28).")
+        if not 2 <= int(nbar) <= 9:
+            raise ValueError("nbar must be between 2 and 9.")
+        self.hpbw = float(hpbw)
+        self.sll_db = float(sll_db)
+        self.nbar = int(nbar)
+        R = 10.0 ** (-self.sll_db / 20.0)  # voltage sidelobe ratio > 1
+        A = np.arccosh(R) / np.pi
+        n = np.arange(1, self.nbar)  # 1 .. nbar-1
+        j = _J1_ZEROS
+        dil = j[self.nbar - 1] / (
+            np.pi * np.sqrt(A ** 2 + (self.nbar - 0.5) ** 2)
+        )
+        if dil < 1.0:
+            raise ValueError(
+                f"nbar={self.nbar} too small for sll_db={self.sll_db}: "
+                "increase nbar (zero-dilation factor < 1)."
+            )
+        self._z = dil * np.pi * np.sqrt(A ** 2 + (n - 0.5) ** 2)  # new zeros
+        self._j_inner = j[: self.nbar - 1]  # cancelled Airy zeros
+        x_half = _bisect_halfpower(self._gain_of_x, 0.99 * self._z[0])
+        self.alpha = x_half / np.sin(self.hpbw / 2.0)
+
+    def _field_of_x(self, x):
+        x = np.asarray(x, dtype=float)
+        # Nudge points that sit exactly on a cancelled Airy zero, where
+        # the 0/0 ratio is finite but indeterminate in floating point.
+        for jz in self._j_inner:
+            on = np.abs(x - jz) < 1e-9
+            if on.any():
+                x = np.where(on, x + 1e-7, x)
+        out = np.ones_like(x)
+        nz = x != 0.0
+        xa = x[nz]
+        F = 2.0 * _j1(xa) / xa
+        for zn, jn in zip(self._z, self._j_inner):
+            F = F * (1.0 - (xa / zn) ** 2) / (1.0 - (xa / jn) ** 2)
+        out[nz] = F
+        return out
+
+    def _gain_of_x(self, x):
+        return self._field_of_x(x) ** 2
+
+    def gain(self, theta):
+        theta = np.asarray(theta, dtype=float)
+        return self._gain_of_x(self.alpha * np.sin(theta))
+
+
+class SincSquaredBeam(BeamPattern):
+    """Uniform line / rectangular aperture cut: ``G = (sin x / x)²``.
+
+    ``x = α sin θ`` with ``α`` set by the half-power width
+    (``x_half = 1.39156``). First sidelobe at **−13.3 dB** one-way —
+    the worst of the analytic family. This is the principal-plane
+    pattern of an unweighted slotted-waveguide or coaxial-collinear
+    array, e.g. 915 MHz boundary-layer wind profilers; it is applied
+    here as circularly symmetric about boresight, which overweights
+    the diagonal-plane sidelobes of a real rectangular array (a
+    conservative choice for contamination studies).
+    """
+
+    default_max_theta_over_hpbw = 8.0
+
+    #: Argument where (sin x / x)² = 0.5.
+    X_HALFPOWER = 1.3915574
+
+    def __init__(self, hpbw: float):
+        self.hpbw = float(hpbw)
+        self.alpha = self.X_HALFPOWER / np.sin(self.hpbw / 2.0)
+
+    def gain(self, theta):
+        theta = np.asarray(theta, dtype=float)
+        x = self.alpha * np.sin(theta)
+        out = np.ones_like(x)
+        nz = x != 0.0
+        out[nz] = (np.sin(x[nz]) / x[nz]) ** 2
+        return out
+
+
+class SidelobeFloorBeam(BeamPattern):
+    """Gaussian main lobe plus a constant far-sidelobe floor.
+
+    ``G(θ) = max(G_gauss(θ), 10^{floor_db/10})`` out to ``extent``,
+    zero beyond. The two-knob envelope model most sidelobe-
+    contamination studies actually use: one number for the floor, one
+    for how far it extends. Because :meth:`~BeamPattern.sample`
+    squares the one-way gain, a ``floor_db = -30`` one-way floor
+    enters the spectrum at −60 dB two-way.
+
+    Parameters
+    ----------
+    hpbw : float
+        One-way half-power beamwidth of the Gaussian main lobe [rad].
+    floor_db : float
+        One-way sidelobe floor [dB], negative (e.g. −30).
+    extent : float, optional
+        Outer angle of the floor [rad]. Default ``min(10×hpbw, π/2)``.
+
+    Notes
+    -----
+    With ``floor_db → -inf`` this reproduces :class:`GaussianBeam`
+    exactly — handy as the zero-sidelobe limit of a sensitivity sweep.
+    """
+
+    def __init__(
+        self,
+        hpbw: float,
+        floor_db: float = -30.0,
+        extent: Optional[float] = None,
+    ):
+        if floor_db >= 0:
+            raise ValueError("floor_db must be negative (one-way dB).")
+        self.hpbw = float(hpbw)
+        self.floor_db = float(floor_db)
+        self.extent = (
+            float(extent) if extent is not None
+            else min(10.0 * self.hpbw, 0.5 * np.pi)
+        )
+        self._floor_lin = 10.0 ** (self.floor_db / 10.0)
+        self._sigma = self.hpbw / GaussianBeam._FWHM
+
+    def _default_max_theta(self) -> float:
+        return self.extent
+
+    def gain(self, theta):
+        theta = np.asarray(theta, dtype=float)
+        g = np.exp(-0.5 * (theta / self._sigma) ** 2)
+        g = np.maximum(g, self._floor_lin)
+        return np.where(np.abs(theta) <= self.extent, g, 0.0)
+
+    def first_sidelobe_db(self, n_scan: int = 20000) -> float:
+        return self.floor_db
+
+
+def sidelobe_theta_grid(
+    hpbw: float,
+    max_theta: float,
+    n_mainlobe: int = 32,
+    pts_per_lobe: int = 8,
+) -> np.ndarray:
+    """Build a non-uniform θ grid that resolves sidelobes economically.
+
+    Linearly dense from 0 to ``1.5 × hpbw`` (the main lobe and first
+    null), then uniform at roughly ``pts_per_lobe`` points per sidelobe
+    (lobe spacing ≈ ``hpbw``) out to ``max_theta``. Pass the result to
+    :meth:`BeamPattern.sample` as ``theta_grid``.
+
+    Parameters
+    ----------
+    hpbw : float
+        One-way half-power beamwidth [rad].
+    max_theta : float
+        Outer cone angle [rad].
+    n_mainlobe : int
+        Samples across the main lobe region. Default 32.
+    pts_per_lobe : int
+        Samples per sidelobe beyond the main lobe. Default 8.
+    """
+    edge = min(1.5 * hpbw, max_theta)
+    main = np.linspace(0.0, edge, n_mainlobe)
+    if max_theta <= edge:
+        return main
+    n_lobes = (max_theta - edge) / hpbw
+    n_out = max(int(np.ceil(n_lobes * pts_per_lobe)), 2)
+    outer = np.linspace(edge, max_theta, n_out + 1)[1:]
+    return np.concatenate([main, outer])
 
 
 class TabulatedBeam(BeamPattern):
@@ -343,6 +760,40 @@ class Scene:
         else:
             phi_w = np.full_like(x, float(self.u_h_azimuth))
         return Z, w, u, phi_w
+
+    @classmethod
+    def homogeneous(
+        cls,
+        Z_dBZ: float,
+        w: float = 0.0,
+        u_h: float = 0.0,
+        u_h_azimuth: float = 0.0,
+    ) -> "Scene":
+        """Build a spatially constant scene.
+
+        The standard starting point for a vertically pointing sidelobe
+        study: a horizontally uniform precipitation field, so any
+        structure the sidelobes add to the spectrum comes from the
+        pattern (via the ``u_h sin θ`` projection), not the scene.
+
+        Parameters
+        ----------
+        Z_dBZ : float
+            Uniform reflectivity [dBZ].
+        w : float
+            Uniform vertical air motion [m/s], positive-downward.
+        u_h : float
+            Uniform horizontal wind speed [m/s].
+        u_h_azimuth : float
+            Wind azimuth [rad]. Default 0.
+        """
+        Zc, wc, uc = float(Z_dBZ), float(w), float(u_h)
+        return cls(
+            Z_dBZ=lambda x, y, z: np.full_like(np.asarray(x, dtype=float), Zc),
+            w=lambda x, y, z: np.full_like(np.asarray(x, dtype=float), wc),
+            u_h=lambda x, y, z: np.full_like(np.asarray(x, dtype=float), uc),
+            u_h_azimuth=float(u_h_azimuth),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -711,8 +1162,13 @@ __all__ = [
     "BeamPattern",
     "GaussianBeam",
     "AiryBeam",
+    "ParabolicTaperBeam",
+    "TaylorBeam",
+    "SincSquaredBeam",
+    "SidelobeFloorBeam",
     "TabulatedBeam",
     "Scene",
     "BeamIntegrator",
     "marshall_palmer_psd_factory",
+    "sidelobe_theta_grid",
 ]

@@ -17,7 +17,7 @@ the large-drop end of the spectrum.
 
 Zhu 2023 demonstrates this by integrating a drag ODE for each drop in a
 stochastic wind field and histogramming the resulting Doppler velocities.
-rustmatrix's :class:`InertialZeng2023` implements the same physics via the
+rustmatrix's :class:`InertialZhu2023` implements the same physics via the
 analytical Stokes-number low-pass response,
 
     σ_t(D) = σ_air / √(1 + St(D)²),      St = τ_p(D) / τ_eddy
@@ -33,7 +33,7 @@ What this script does
 2. Runs two `SpectralIntegrator` configurations at the paper's setup
    (Nyquist ±12 m/s, 1024 bins, σ_air = 0.29 m/s).
 3. Compares conventional Gaussian broadening to the inertia-aware
-   ``InertialZeng2023`` kernel.
+   ``InertialZhu2023`` kernel.
 4. Adds receiver noise at SNR = 40 dB over 20 dBZ reference (paper's
    configuration) and reports the spectrum in dBZ.
 """
@@ -108,14 +108,14 @@ def main() -> None:
 
     inertial = SpectralIntegrator(
         rain,
-        turbulence=spectra.InertialZeng2023(
+        turbulence=spectra.InertialZhu2023(
             sigma_air=SIGMA_AIR, epsilon=EPSILON, L_o=L_O,
         ),
         **common,
     ).run()
 
     # Per-diameter inertial reduction factor σ_t(D) / σ_air
-    zeng = spectra.InertialZeng2023(
+    zhu = spectra.InertialZhu2023(
         sigma_air=SIGMA_AIR, epsilon=EPSILON, L_o=L_O,
     )
     D_demo = np.array([0.2, 0.5, 1.0, 2.0, 3.0, 4.0])

@@ -7,9 +7,9 @@ abstract: >-
   A drop-in replacement for the pytmatrix numerical core with faster
   orientation averaging, parallel PSD integration, hydrometeor mixtures,
   and a full Doppler + polarimetric spectra engine.
-version: 2.2.0
+version: 2.3.0
 doi: 10.5281/zenodo.20077529
-date-released: "2026-04-23"
+date-released: "2026-12-06"
 url: "https://github.com/swnesbitt/rustmatrix"
 repository-code: "https://github.com/swnesbitt/rustmatrix"
 license: MIT
