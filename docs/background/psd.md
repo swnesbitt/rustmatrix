@@ -38,17 +38,17 @@ negative for drizzle-dominated distributions. Implemented as
 `psd.UnnormalizedGammaPSD(N0, mu, Lambda)`.
 
 The three Ulbrich parameters are strongly correlated across rain
-events, so `rustmatrix` also provides the *normalised* form below
+events, so `rustmatrix` also provides the *normalized* form below
 which disentangles concentration from shape.
 
-## Normalised gamma (Testud / Bringi–Chandrasekar)
+## Normalized gamma (Testud / Bringi–Chandrasekar)
 
-The normalised-gamma PSD {cite}`Testud2001,BringiChandrasekar2001` is
+The normalized-gamma PSD {cite}`Testud2001,BringiChandrasekar2001` is
 parameterised by quantities that are roughly independent across rain
 events:
 
 * $D_0$ — median volume diameter (mm),
-* $N_w$ — normalised intercept, constant for a Marshall–Palmer
+* $N_w$ — normalized intercept, constant for a Marshall–Palmer
   distribution,
 * $\mu$ — dimensionless shape parameter.
 
@@ -57,7 +57,7 @@ N(D) = N_w \, f(\mu) \, \left(\frac{D}{D_0}\right)^\mu
        \exp\!\left[-(3.67 + \mu)\,\frac{D}{D_0}\right],
 $$
 
-where $f(\mu)$ is a normalisation that keeps $N_w$ fixed across
+where $f(\mu)$ is a normalization that keeps $N_w$ fixed across
 $\mu$. This is the form used in the
 [gamma-PSD rain tutorial](../tutorials/03_psd_gamma_rain) and
 throughout the operational-radar literature. Constructed as
@@ -99,7 +99,7 @@ Tips:
 
 * {cite}`BringiChandrasekar2001`, chapter 7 — the canonical treatment
   of PSD retrieval from polarimetric radar.
-* {cite}`Testud2001` — the original normalised-gamma paper.
+* {cite}`Testud2001` — the original normalized-gamma paper.
 * [The gamma-PSD tutorial](../tutorials/03_psd_gamma_rain) — shows
   $Z_h, Z_{dr}, K_{dp}, A_i$ as functions of rain rate over an
   ensemble of $D_0, N_w, \mu$.

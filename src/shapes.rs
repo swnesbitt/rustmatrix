@@ -135,7 +135,7 @@ pub fn rsp3(x: &[f64], rev: f64, eps: f64) -> (Vec<f64>, Vec<f64>) {
 
 /// Raindrop (generalised Chebyshev) shape — RSP4.
 ///
-/// Uses the coefficients stored in `c` (c[0..=nc]) and a normalising factor `r0v`
+/// Uses the coefficients stored in `c` (c[0..=nc]) and a normalizing factor `r0v`
 /// produced by [`drop`].
 pub fn rsp4(x: &[f64], rev: f64, c: &[f64], r0v: f64) -> (Vec<f64>, Vec<f64>) {
     let ng = x.len();

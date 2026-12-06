@@ -23,7 +23,7 @@ use num_complex::Complex64;
 ///   j_{n-1}(x) = (2n+1)/x * j_n(x) - j_{n+1}(x)
 /// ```
 ///
-/// starting from arbitrary values at `n = nmax + nnmax` and normalising
+/// starting from arbitrary values at `n = nmax + nnmax` and normalizing
 /// against the known closed form `j_0(x) = sin(x) / x`.
 ///
 /// `nnmax` is the number of extra terms used to seed the recurrence; Mishchenko

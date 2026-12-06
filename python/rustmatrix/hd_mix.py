@@ -30,7 +30,7 @@ Example
 -------
 >>> from rustmatrix import Scatterer, HydroMix, MixtureComponent
 >>> from rustmatrix.psd import PSDIntegrator, GammaPSD, ExponentialPSD
->>> # Configure each species' scatterer with an initialised PSDIntegrator
+>>> # Configure each species' scatterer with an initialized PSDIntegrator
 >>> # that registers every geometry the mixture will query, then:
 >>> mix = HydroMix([
 ...     MixtureComponent(rain_scatterer,  GammaPSD(D0=1.5, Nw=8e3, mu=4), "rain"),
@@ -60,7 +60,7 @@ class MixtureComponent:
     ----------
     scatterer : Scatterer
         Species-specific scatterer. Must have ``psd_integrator`` attached
-        and already initialised (``init_scatter_table(...)`` called) with
+        and already initialized (``init_scatter_table(...)`` called) with
         every geometry the mixture will query.
     psd : PSD
         Number concentration ``N_i(D)`` for this species. Scale the PSD
@@ -90,7 +90,7 @@ class HydroMix:
     components : list of MixtureComponent, optional
         Initial components. More may be added later via :meth:`add`.
     Kw_sqr : float, optional
-        Reference |K_w|^2 used by :func:`radar.refl` to normalise
+        Reference |K_w|^2 used by :func:`radar.refl` to normalize
         reflectivity. Defaults to the first component's ``Kw_sqr`` —
         typically the liquid-water value.
 
@@ -99,7 +99,7 @@ class HydroMix:
     * All components must share ``wavelength``; a mismatch raises
       ``ValueError`` on :meth:`add`.
     * Each component's :class:`~rustmatrix.psd.PSDIntegrator` must have
-      been initialised with every geometry the mixture will query.
+      been initialized with every geometry the mixture will query.
       Missing geometries raise ``ValueError`` on :meth:`get_SZ`.
     * :attr:`psd_integrator` is always ``None`` on the mixture so that
       :func:`scatter.ext_xsect` falls back to its optical-theorem path,
@@ -151,7 +151,7 @@ class HydroMix:
             )
         if getattr(sc.psd_integrator, "_S_table", None) is None:
             raise ValueError(
-                f"Component {component.label!r} has an uninitialised "
+                f"Component {component.label!r} has an uninitialized "
                 "psd_integrator. Call init_scatter_table(...) first."
             )
         if self._wavelength is None:

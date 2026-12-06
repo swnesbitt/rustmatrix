@@ -6,7 +6,7 @@ Real radar volumes contain many drops following some particle-size
 distribution (PSD). The observed Z_h, Z_dr, K_dp, and specific
 attenuation A_i are the PSD-weighted integrals of the single-drop
 quantities across the drop spectrum. A common parameterisation is the
-normalised gamma PSD of Bringi & Chandrasekar (2001).
+normalized gamma PSD of Bringi & Chandrasekar (2001).
 
 What this script does
 ---------------------
@@ -14,7 +14,7 @@ What this script does
    ``PSDIntegrator`` (the parallel Rust tabulator — see the
    *Performance* section of the README).
 2. Evaluates the PSD-integrated Z_h, Z_dr, K_dp, and A_i for a few
-   representative normalised-gamma PSDs that roughly correspond to
+   representative normalized-gamma PSDs that roughly correspond to
    stratiform (D0=1 mm), convective (D0=2 mm), and heavy-convective
    (D0=3 mm) rain.
 

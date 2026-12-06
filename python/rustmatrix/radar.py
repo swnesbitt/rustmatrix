@@ -31,12 +31,12 @@ def radar_xsect(scatterer, h_pol: bool = True):
     ----------
     scatterer : Scatterer
     h_pol : bool
-        True (default) for horizontal polarisation, False for vertical.
+        True (default) for horizontal polarization, False for vertical.
 
     Returns
     -------
     sigma : float
-        Polarised radar cross-section. When ``scatterer.psd_integrator`` is
+        Polarized radar cross-section. When ``scatterer.psd_integrator`` is
         set, the PSD-integrated value is returned.
     """
     Z = scatterer.get_Z()
@@ -54,7 +54,7 @@ def refl(scatterer, h_pol: bool = True):
         With ``wavelength`` in mm and ``Kw_sqr`` set. A ``psd_integrator``
         is optional; without one, the value is for N = 1 particle / m³.
     h_pol : bool
-        Horizontal (default) or vertical polarisation.
+        Horizontal (default) or vertical polarization.
 
     Returns
     -------
@@ -145,7 +145,7 @@ def Ai(scatterer, h_pol: bool = True):
     scatterer : Scatterer
         In a forward-scatter geometry, with wavelength in mm.
     h_pol : bool
-        Horizontal (default) or vertical polarisation.
+        Horizontal (default) or vertical polarization.
 
     Returns
     -------

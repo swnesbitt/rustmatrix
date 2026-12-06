@@ -141,7 +141,7 @@ class UnnormalizedGammaPSD(ExponentialPSD):
 
 
 class GammaPSD(PSD):
-    """Normalised gamma PSD (Bringi & Chandrasekar convention).
+    """Normalized gamma PSD (Bringi & Chandrasekar convention).
 
     ``N(D) = N_w · f(μ) · (D/D0)^μ · exp(-(3.67+μ) D/D0)``, with
     ``f(μ) = 6 / 3.67⁴ · (3.67+μ)^(μ+4) / Γ(μ+4)``.
@@ -389,7 +389,7 @@ class PSDIntegrator:
             ``ndgs``, ``shape``, ``radius_type``, ``orient``, and
             ``or_pdf`` are copied.
         angular_integration : bool
-            If True, also tabulates the polarised scattering and
+            If True, also tabulates the polarized scattering and
             extinction cross-sections and the asymmetry parameter at each
             diameter. Required before calling
             :func:`scatter.sca_xsect`, :func:`scatter.asym`, or their

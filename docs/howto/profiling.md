@@ -66,7 +66,7 @@ fewer calls, not faster ones. If the hot function is somewhere in
 * **`num_points` too large.** 64 quadrature diameters is almost
   always enough; 256 rarely changes the answer past the third
   digit and quadruples the Rust cost.
-* **Single-geometry calls in a loop instead of one vectorised
+* **Single-geometry calls in a loop instead of one vectorized
   PSD integration.** If you're iterating over raindrop diameters
   in Python and calling `Scatterer` per drop, stop — build a
   `PSDIntegrator` and let the Rust kernel batch.

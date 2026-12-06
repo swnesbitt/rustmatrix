@@ -27,7 +27,7 @@ This script steps through four representative classes:
 
 and reports:
 1. Single-particle σ_b(D) at X and W bands.
-2. Single-particle DWR(D) using Ze normalisation (0 dB in Rayleigh),
+2. Single-particle DWR(D) using Ze normalization (0 dB in Rayleigh),
    plus the D where each class first walks out of Rayleigh.
 3. Bulk DWR vs. median-volume diameter D₀ across an exponential-PSD
    slope sweep.

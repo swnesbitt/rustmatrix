@@ -1,6 +1,6 @@
 # Plug in your own PSD
 
-`rustmatrix.psd` ships exponential, gamma, normalised-gamma, and
+`rustmatrix.psd` ships exponential, gamma, normalized-gamma, and
 binned PSDs — enough for most radar-meteorology cases. If your work
 needs a custom functional form (e.g. a lognormal, an observed
 particle size distribution, a mixture of two gammas, an event-
@@ -88,7 +88,7 @@ The PSD is evaluated at whatever quadrature diameters
 `PSDIntegrator` chose (`num_points` between `D_min=0.0` and
 `D_max`). Expensive `__call__` bodies are fine — the Rust T-matrix
 tabulation is what dominates, not the PSD eval. Don't bother
-vectorising aggressively unless a profile says otherwise.
+vectorizing aggressively unless a profile says otherwise.
 
 ## See also
 

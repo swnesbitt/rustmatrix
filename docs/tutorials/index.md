@@ -23,6 +23,7 @@ if you'd rather run them locally.
 | 12 | [Rain + SLW + hail (Lakshmi 2024)](12_spectral_polarimetry_rain_slw_hail) | C-band spectral polarimetry at 500 hPa. |
 | 13 | [Wind × turbulence sensitivity](13_wind_turbulence_sensitivity) | Closed-form σ_beam validation sweep. |
 | 14 | [Beam pattern × scene](14_beam_pattern_scene) | Gaussian / Airy patterns over convective cells; interactive cell-spacing slider. |
+| 15 | [915 MHz profiler sidelobes](15_profiler_sidelobes) | Antenna + range sidelobes: sinc² arrays, sidelobe floors, bright-band leakage. |
 
 The notebooks build on each other loosely — later tutorials assume
 you've seen earlier ones — but any of them run standalone once
@@ -46,4 +47,5 @@ you've seen earlier ones — but any of them run standalone once
 12_spectral_polarimetry_rain_slw_hail
 13_wind_turbulence_sensitivity
 14_beam_pattern_scene
+15_profiler_sidelobes
 ```

@@ -135,7 +135,7 @@ def build_slw() -> Scatterer:
     integ.geometries = (GEOM_BACK, GEOM_FORW)
     s.psd_integrator = integ
     s.psd_integrator.init_scatter_table(s)
-    # Gamma PSD centred on D₀ ≈ 30 µm, LWC ≈ 0.5 g/m³ in a vigorous updraft.
+    # Gamma PSD centered on D₀ ≈ 30 µm, LWC ≈ 0.5 g/m³ in a vigorous updraft.
     s.psd = GammaPSD(D0=0.03, Nw=1e11, mu=4, D_max=0.2)
     return s
 

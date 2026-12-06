@@ -185,7 +185,7 @@ def locatelli_hobbs_1974_graupel_hex(D):
 
 
 def power_law(a: float, b: float, D_ref: float = 1.0, c: float = 0.0) -> Callable:
-    """Return a user-parametrised power-law fall-speed callable.
+    """Return a user-parametrized power-law fall-speed callable.
 
     ``v_t(D) = a · (D / D_ref)^b + c``     [m/s, D in mm]
 
@@ -194,7 +194,7 @@ def power_law(a: float, b: float, D_ref: float = 1.0, c: float = 0.0) -> Callabl
     a, b : float
         Prefactor and exponent of the power law.
     D_ref : float
-        Reference diameter used to normalise ``D`` (mm). Default 1.0.
+        Reference diameter used to normalize ``D`` (mm). Default 1.0.
     c : float
         Additive offset [m/s]. Default 0.0.
     """
@@ -334,7 +334,7 @@ class InertialZhu2023(_TurbulenceModel):
 InertialZeng2023 = InertialZhu2023
 
 
-def _normalise_turbulence(t) -> Callable:
+def _normalize_turbulence(t) -> Callable:
     """Accept a _TurbulenceModel, or any `D -> σ_t(D)` callable."""
     if t is None:
         return NoTurbulence()
@@ -422,7 +422,7 @@ def realistic_noise_floor(
     float
         Total noise reflectivity in linear mm⁶ m⁻³.
     """
-    _ = wavelength_mm  # reserved; kept for future band-dependent behaviour
+    _ = wavelength_mm  # reserved; kept for future band-dependent behavior
     return 10.0 ** (Z_dBZ / 10.0)
 
 
@@ -468,14 +468,14 @@ class SpectralResult:
     Attributes
     ----------
     v : ndarray (M,)
-        Doppler-velocity bin centres [m/s].
+        Doppler-velocity bin centers [m/s].
     S_spec : ndarray (2, 2, M) complex
         Spectral amplitude matrix.
     Z_spec : ndarray (4, 4, M) float
         Spectral phase matrix.
     sZ_h, sZ_v : ndarray (M,)
         Spectral linear reflectivity [mm⁶ m⁻³ / (m/s)], horizontal /
-        vertical polarisation.
+        vertical polarization.
     sZ_dr : ndarray (M,)
         Spectral differential reflectivity (linear ratio).
     sKdp : ndarray (M,) or None
@@ -657,7 +657,7 @@ class SpectralIntegrator:
     ----------
     source : Scatterer or HydroMix
         The scattering target. A :class:`~rustmatrix.Scatterer` must have
-        an initialised ``psd_integrator`` and a ``psd`` attached. A
+        an initialized ``psd_integrator`` and a ``psd`` attached. A
         :class:`~rustmatrix.HydroMix` carries its own components (each
         with ``scatterer.psd``).
     fall_speed : callable, optional
@@ -692,7 +692,7 @@ class SpectralIntegrator:
         the projection ``(v_t + w) cos θ + u_h sin θ cos φ``, so
         sidelobe skirts and far-lobe contamination appear without any
         small-angle assumption. Use :class:`~rustmatrix.spectra.beam.GaussianBeam`
-        to recover the ``beamwidth`` behaviour,
+        to recover the ``beamwidth`` behavior,
         :class:`~rustmatrix.spectra.beam.SidelobeFloorBeam` /
         :class:`~rustmatrix.spectra.beam.TaylorBeam` /
         :class:`~rustmatrix.spectra.beam.SincSquaredBeam` etc. for
@@ -812,7 +812,7 @@ class SpectralIntegrator:
         else:
             if fall_speed is None:
                 raise ValueError("Single-species source requires `fall_speed`.")
-            self._single_kin = (fall_speed, _normalise_turbulence(turbulence))
+            self._single_kin = (fall_speed, _normalize_turbulence(turbulence))
             self._component_kin = None
 
     # ------------------------------------------------------------------
@@ -827,7 +827,7 @@ class SpectralIntegrator:
                     f"component_kinematics[{key!r}] must be (fall_speed, turbulence)."
                 )
             fs, turb = val
-            turb = _normalise_turbulence(turb)
+            turb = _normalize_turbulence(turb)
             if isinstance(key, int):
                 idx = key
             else:
@@ -865,7 +865,7 @@ class SpectralIntegrator:
         integ = scatterer.psd_integrator
         if integ is None or getattr(integ, "_S_table", None) is None:
             raise ValueError(
-                "Component scatterer lacks an initialised PSDIntegrator."
+                "Component scatterer lacks an initialized PSDIntegrator."
             )
         if geom not in integ.geometries:
             raise ValueError(

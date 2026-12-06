@@ -46,7 +46,7 @@ P(v) = \int G(\theta)^2 \, Z(\mathbf{x}(\theta)) \,
 $$
 
 with $\mathcal{K}$ the turbulence + fall-speed kernel at each beam
-angle. `rustmatrix.spectra.beam` discretises the beam angles on a
+angle. `rustmatrix.spectra.beam` discretizes the beam angles on a
 Gauss–Legendre grid, evaluates the scene at each angle, runs the
 per-angle spectrum through `SpectralIntegrator`, and sums weighted
 by $G^2$.

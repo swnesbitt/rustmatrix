@@ -164,7 +164,7 @@ def test_wavelength_mismatch_raises(rain_scatterer):
         mix.add(MixtureComponent(other, ExponentialPSD(N0=1e3, Lambda=1.0, D_max=5.0)))
 
 
-def test_uninitialised_integrator_raises():
+def test_uninitialized_integrator_raises():
     """Forgetting init_scatter_table should produce a clear error, not
     fail somewhere deep in get_SZ."""
     s = Scatterer(wavelength=wl_C, m=m_w_10C[wl_C], ddelt=1e-3)
@@ -174,7 +174,7 @@ def test_uninitialised_integrator_raises():
     integ.geometries = (geom_horiz_back,)
     s.psd_integrator = integ
     # Note: init_scatter_table NOT called.
-    with pytest.raises(ValueError, match="uninitialised"):
+    with pytest.raises(ValueError, match="uninitialized"):
         HydroMix([MixtureComponent(s, GammaPSD(D0=1, Nw=1e3, mu=0, D_max=5.0))])
 
 

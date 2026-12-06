@@ -18,7 +18,7 @@ mechanisms that a Gaussian-mainlobe model cannot represent:
   power between range gates through the compressed-pulse response —
   −13.3 dB peak sidelobes for an unweighted chirp, suppressed to
   −42.7 dB by Hamming spectral weighting. A strong gate (e.g. the
-  radar bright band) contaminates its quiet neighbours.
+  radar bright band) contaminates its quiet neighbors.
 
 This tutorial quantifies both for a realistic profiler (9° one-way
 HPBW, 210 m gates), in three steps:
@@ -250,7 +250,7 @@ def step3_range_sidelobes(rain):
         "  into every gate within several resolution lengths (the slow\n"
         "  ~1 dB enhancement at gates 5-9 and 11-15).\n"
         "* Hamming weighting kills that far leakage outright (gates +-2\n"
-        "  and beyond are clean to < 0.01 dB) but, at equal *realised*\n"
+        "  and beyond are clean to < 0.01 dB) but, at equal *realized*\n"
         "  resolution, its wider mainlobe skirt couples the immediately\n"
         "  adjacent gates more strongly (gates 9 and 11).\n"
         "In hardware the comparison is usually at equal chirp bandwidth\n"

@@ -146,7 +146,7 @@ def main() -> None:
     print("* First moment (μ) is invariant under |u_h| for all beams tested:")
     print("  beam broadening is an *even* function of off-axis angle for a")
     print("  circularly symmetric beam, so it cannot bias μ. Any bias in")
-    print("  the table above is grid-discretisation noise (< 1 cm/s).")
+    print("  the table above is grid-discretization noise (< 1 cm/s).")
     print("* Second moment (σ) grows monotonically with u_h. For a fixed")
     print("  beam, the growth follows the quadrature sum σ = √(σ_ref² +")
     print("  σ_beam²), and σ_beam scales linearly with both u_h and θ_b.")

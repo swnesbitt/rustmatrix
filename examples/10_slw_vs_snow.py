@@ -24,10 +24,10 @@ different scattering and kinematic signatures:
 What this script does
 ---------------------
 1. Builds a SLW scatterer (spherical water drops, 0 °C refractive index,
-   gamma PSD centred near 30 µm) and a snow scatterer (oblate,
+   gamma PSD centered near 30 µm) and a snow scatterer (oblate,
    ρ = 0.2 g/cm³, exponential PSD to 8 mm).
 2. Tabulates σ_b(D) at X- and W-band for both populations to contrast
-   Rayleigh (SLW) vs. non-Rayleigh (large snow) behaviour.
+   Rayleigh (SLW) vs. non-Rayleigh (large snow) behavior.
 3. Reports bulk Z_h and DWR.
 4. Assembles a `HydroMix` and runs it through `SpectralIntegrator` with
    per-component fall-speed + turbulence at W-band, producing the

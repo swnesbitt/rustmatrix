@@ -365,8 +365,8 @@ pub fn tabulate_scatter_table_orient_avg<'py>(
 ///
 /// In addition to the full `(S, Z)` tables at every geometry (same layout as
 /// `tabulate_scatter_table`), this also returns per-diameter, per-geometry,
-/// per-polarisation scalars for:
-///   * `sca_xsect` — polarised scattering cross-section
+/// per-polarization scalars for:
+///   * `sca_xsect` — polarized scattering cross-section
 ///     `∫∫ (Z[0,0] ∓ Z[0,1]) sin(θ) dθ dφ`, integrated on a product
 ///     Gauss-Legendre grid supplied by the caller.
 ///   * `ext_xsect` — extinction cross-section from the optical theorem:

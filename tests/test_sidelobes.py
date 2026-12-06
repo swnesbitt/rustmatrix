@@ -12,8 +12,8 @@ Covers:
   matches GaussianBeam; bulk-sum identity holds with sidelobes; a
   strong sidelobe floor plus horizontal wind produces spectral skirts.
 * Range weighting: peak-sidelobe levels of the compression models,
-  realised resolution, and :func:`apply_range_sidelobes` identity /
-  leakage behaviour.
+  realized resolution, and :func:`apply_range_sidelobes` identity /
+  leakage behavior.
 """
 
 from __future__ import annotations
@@ -309,7 +309,7 @@ def test_apply_range_sidelobes_uniform_invariant():
 
 
 def test_apply_range_sidelobes_leakage():
-    """A strong gate contaminates a weak neighbour at the expected level."""
+    """A strong gate contaminates a weak neighbor at the expected level."""
     weak, strong = 1e-6, 1.0
     profile = [_synthetic_result(weak), _synthetic_result(strong)]
     ranges = np.array([0.0, 300.0])

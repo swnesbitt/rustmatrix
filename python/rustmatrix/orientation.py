@@ -33,7 +33,7 @@ def gaussian_pdf(std: float = 10.0, mean: float = 0.0) -> Callable[[float], floa
     -------
     pdf : callable
         ``pdf(beta)`` with ``beta`` in degrees. Includes the ``sin(β)``
-        spherical weight and is normalised to integrate to 1 on ``[0, 180]``.
+        spherical weight and is normalized to integrate to 1 on ``[0, 180]``.
 
     Examples
     --------
@@ -166,7 +166,7 @@ def orient_averaged_fixed(tm) -> Tuple[np.ndarray, np.ndarray]:
     -----
     Much faster than :func:`orient_averaged_adaptive` and accurate to a
     few hundredths of a dB in Z_dr for smooth Gaussian PDFs. Default
-    choice for orientation-averaged radar forward modelling.
+    choice for orientation-averaged radar forward modeling.
     """
     S = np.zeros((2, 2), dtype=complex)
     Z = np.zeros((4, 4))

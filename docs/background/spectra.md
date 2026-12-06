@@ -100,7 +100,7 @@ $$
 sZ_h(v)      &= (\lambda^4 / \pi^5 |K_w|^2) \, |S_{hh}^b(v)|^2 \, \Delta v^{-1}, \\
 sZ_{dr}(v)   &= 10 \log_{10} (sZ_h / sZ_v), \\
 sK_{dp}(v)   &\propto \Re [S_{vv}^f(v) - S_{hh}^f(v)], \\
-s\rho_{hv}(v) &= \text{normalised cross-product per bin},
+s\rho_{hv}(v) &= \text{normalized cross-product per bin},
 \end{aligned}
 $$
 

@@ -40,7 +40,7 @@ This module provides the pieces needed for that integral:
 
   All ``gain`` values are **one-way** power patterns; sampling weights
   square them, so a −25 dB one-way sidelobe contributes at −50 dB
-  two-way. :meth:`BeamPattern.first_sidelobe_db` reports the realised
+  two-way. :meth:`BeamPattern.first_sidelobe_db` reports the realized
   first-sidelobe level, and :func:`sidelobe_theta_grid` builds a
   non-uniform θ grid dense enough to resolve lobes out to tens of
   beamwidths.
@@ -515,13 +515,13 @@ class TaylorBeam(BeamPattern):
                 "increase nbar (zero-dilation factor < 1)."
             )
         self._z = dil * np.pi * np.sqrt(A ** 2 + (n - 0.5) ** 2)  # new zeros
-        self._j_inner = j[: self.nbar - 1]  # cancelled Airy zeros
+        self._j_inner = j[: self.nbar - 1]  # canceled Airy zeros
         x_half = _bisect_halfpower(self._gain_of_x, 0.99 * self._z[0])
         self.alpha = x_half / np.sin(self.hpbw / 2.0)
 
     def _field_of_x(self, x):
         x = np.asarray(x, dtype=float)
-        # Nudge points that sit exactly on a cancelled Airy zero, where
+        # Nudge points that sit exactly on a canceled Airy zero, where
         # the 0/0 ratio is finite but indeterminate in floating point.
         for jz in self._j_inner:
             on = np.abs(x - jz) < 1e-9
@@ -877,7 +877,7 @@ class BeamIntegrator:
         Unit vector along the beam axis. Default ``(0, 0, -1)``
         (down-looking).
     range_m : float
-        Slant range to the range-gate centre [m].
+        Slant range to the range-gate center [m].
     v_bins : array_like, optional
         Explicit 1-D velocity grid [m/s]. Mutually exclusive with
         ``(v_min, v_max, n_bins)``.
@@ -923,12 +923,12 @@ class BeamIntegrator:
         # Defer import of sibling module to avoid circular import.
         from . import (
             SpectralResult,
-            _normalise_turbulence,
+            _normalize_turbulence,
             _resolve_noise,
         )
         self._SpectralResult = SpectralResult
         self._resolve_noise = _resolve_noise
-        self._turb = _normalise_turbulence(turbulence)
+        self._turb = _normalize_turbulence(turbulence)
         self.scatterer = scatterer
         self.beam = beam
         self.scene = scene
@@ -1004,7 +1004,7 @@ class BeamIntegrator:
         integ = sc.psd_integrator
         if integ is None or getattr(integ, "_S_table", None) is None:
             raise ValueError(
-                "Scatterer lacks an initialised PSDIntegrator with S/Z tables."
+                "Scatterer lacks an initialized PSDIntegrator with S/Z tables."
             )
         geom_b = self.geometry_backscatter
         geom_f = self.geometry_forward

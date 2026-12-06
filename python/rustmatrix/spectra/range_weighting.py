@@ -3,7 +3,7 @@
 Angular sidelobes (:mod:`rustmatrix.spectra.beam`) leak power between
 *directions*; range sidelobes leak power between *range gates*. After
 matched filtering, the received power from a point target at range
-offset ``Δr`` from the gate centre is weighted by the range weighting
+offset ``Δr`` from the gate center is weighted by the range weighting
 function ``W(Δr) = |A(Δr)|²``, where ``A`` is the compressed-pulse
 amplitude response. For a simple rectangular pulse ``A`` is a triangle
 (no sidelobes); for an unweighted LFM chirp it is a sinc with **−13.3
@@ -137,7 +137,7 @@ class CompressedPulse(RangeWeighting):
         response with −13.3 dB peak sidelobes; Hann −31.5 dB, Hamming
         −42.7 dB, Blackman −58 dB, at the cost of a wider mainlobe for
         the same bandwidth (the mainlobe-width cost is *not* modelled
-        here — ``resolution_m`` always refers to the realised width).
+        here — ``resolution_m`` always refers to the realized width).
     span_resolutions : float
         Extent of the internal lookup table in units of
         ``resolution_m``. Contributions beyond it are treated as zero.
@@ -177,7 +177,7 @@ class CompressedPulse(RangeWeighting):
         # delay sample spacing after an n_win-point band split is
         # 1/(pad) of it.
         x = (np.arange(P.size) - P.size // 2) / pad
-        # Realised half-power width on that axis, with the 0.5 crossing
+        # Realized half-power width on that axis, with the 0.5 crossing
         # linearly interpolated between FFT samples:
         pos = x >= 0
         xp, Pp = x[pos], P[pos]
@@ -258,7 +258,7 @@ def apply_range_sidelobes(
         The stored S/Z matrices are signal-only; each gate's own noise
         totals are re-applied after mixing.
     ranges : array_like
-        Gate-centre ranges [m], same length as ``results``.
+        Gate-center ranges [m], same length as ``results``.
     weighting : RangeWeighting
         Two-way power range weighting. Weights are normalized per
         output gate (``Σ_j W(r_j − r_k) = 1``), so a weighting much

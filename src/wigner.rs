@@ -8,7 +8,7 @@
 //!   d d^l_{0,m}/dtheta — "DV2"
 //! ```
 //!
-//! used to fill the T-matrix blocks. The normalisation matches the
+//! used to fill the T-matrix blocks. The normalization matches the
 //! "reduced rotation matrix elements" used throughout the T-matrix
 //! literature (Mishchenko 2000, Eq. 14).
 

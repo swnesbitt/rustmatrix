@@ -230,7 +230,7 @@ fn ampl(
     r1[1][0] = -r1[1][0] * d;
     r1[1][1] = tmp * d;
 
-    // Precompute i^{nn-n-1} * normalisation, stored as cal[(n-1, nn-1)].
+    // Precompute i^{nn-n-1} * normalization, stored as cal[(n-1, nn-1)].
     let ci = Complex64::new(0.0, 1.0);
     let mut cal = vec![Complex64::new(0.0, 0.0); nmax * nmax];
     for n in 1..=nmax {

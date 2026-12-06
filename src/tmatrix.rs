@@ -46,7 +46,7 @@ pub struct TMatrixState {
     /// Gauss-Legendre weights, length `2*ngauss`.
     pub w: Vec<f64>,
     pub an: Vec<f64>,       // length nmax+1, an[n] = n*(n+1)
-    pub ann: Vec<Vec<f64>>, // (nmax+1) x (nmax+1), normalisation
+    pub ann: Vec<Vec<f64>>, // (nmax+1) x (nmax+1), normalization
     pub s: Vec<f64>,        // length 2*ngauss, 1/sin(theta)
     pub ss: Vec<f64>,       // length 2*ngauss, 1/sin^2(theta)
     pub r: Vec<f64>,        // length 2*ngauss, r(theta)^2
@@ -637,7 +637,7 @@ pub fn tmatr(m: usize, state: &mut TMatrixState, ncheck: bool) {
             //   n1+n2 even → only Q12/Q21 are non-zero (Q11/Q22 vanish)
             // Unlike TMATR0, we never skip the whole pair; instead we guard
             // each sub-block inside the i-loop.  The Fortran equivalent uses
-            // labelled GOTOs to achieve the same selective accumulation.
+            // labeled GOTOs to achieve the same selective accumulation.
             let si = sig[n1 + n2]; // = (-1)^(n1+n2)
             let do_q11_q22 = !ncheck || si < 0.0; // odd n1+n2 or no check
             let do_q12_q21 = !ncheck || si > 0.0; // even n1+n2 or no check

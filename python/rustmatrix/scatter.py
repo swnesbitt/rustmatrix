@@ -26,7 +26,7 @@ def sca_intensity(scatterer, h_pol: bool = True) -> float:
     Returns
     -------
     float
-        ``Z[0,0] ± Z[0,1]`` depending on polarisation.
+        ``Z[0,0] ± Z[0,1]`` depending on polarization.
     """
     Z = scatterer.get_Z()
     return (Z[0, 0] - Z[0, 1]) if h_pol else (Z[0, 0] + Z[0, 1])
@@ -48,7 +48,7 @@ def ldr(scatterer, h_pol: bool = True) -> float:
 
 
 def sca_xsect(scatterer, h_pol: bool = True) -> float:
-    """Polarised scattering cross-section σ_sca [mm²].
+    """Polarized scattering cross-section σ_sca [mm²].
 
     Integrates ``sca_intensity · sin(θ)`` over the full scattering sphere
     using :func:`scipy.integrate.dblquad`. When a ``psd_integrator`` is

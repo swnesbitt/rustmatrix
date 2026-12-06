@@ -72,7 +72,7 @@ BG_DBZ = 20.0
 CELL_PEAK_DBZ = 45.0
 CELL_WIDTH_M = 500.0                 # 500 m Gaussian FWHM-ish
 CELL_SIGMA_M = CELL_WIDTH_M / (2.0 * np.sqrt(2.0 * np.log(2.0)))
-CELL_SPACING_M = 1500.0              # spacing between cell centres
+CELL_SPACING_M = 1500.0              # spacing between cell centers
 CELL_CENTERS_X = np.arange(-3000.0, 3001.0, CELL_SPACING_M)
 W_PEAK = 3.0                         # [m/s]  ±sign per scene
 
@@ -113,7 +113,7 @@ def build_scene(pattern: str) -> Scene:
     signs = _cell_signs(pattern, len(centers))
 
     if pattern == "dipole_couplet":
-        # Down on -x side, up on +x side of each cell centre. Encode
+        # Down on -x side, up on +x side of each cell center. Encode
         # as an anti-symmetric profile crossing through zero at xc.
         def w_fn(x, y, z):
             mask = (z >= 0) & (z <= z_top)
@@ -249,7 +249,7 @@ def main() -> list[SweepResult]:
               f"{len(SCAN_X)} scan positions each]")
 
     print()
-    # One-line moment summary at x=0 (directly on a cell centre).
+    # One-line moment summary at x=0 (directly on a cell center).
     print("Summary — moments at radar x = 0 (cell-centered beam)")
     print("-" * 72)
     header = (f"  {'pattern':18s}  {'beam':9s}  {'θ_b':>5}  "

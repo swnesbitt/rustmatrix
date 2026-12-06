@@ -12,8 +12,8 @@ feed it in as a `TabulatedBeam` instead.
 * `theta` — 1-D array of off-axis angles in **radians**, monotonic
   increasing, starting at or near 0.
 * `gain` — 1-D array of **one-way power gain** (linear, not dB) at
-  each angle. Normalise so that the peak is 1.0; the absolute
-  level doesn't matter (integration normalises it).
+  each angle. Normalize so that the peak is 1.0; the absolute
+  level doesn't matter (integration normalizes it).
 
 Side-lobe angles past the last table entry get extrapolated to zero.
 
@@ -32,7 +32,7 @@ theta_deg, gain_dB = np.loadtxt("antenna_pattern_h.csv",
 # Convert to the BeamPattern convention.
 theta_rad = np.deg2rad(theta_deg)
 gain_lin  = 10 ** (gain_dB / 10.0)
-gain_lin /= gain_lin.max()                # peak-normalise
+gain_lin /= gain_lin.max()                # peak-normalize
 
 # Fold about θ=0 if the measurement sweeps ±θ_max: keep only θ ≥ 0.
 mask = theta_rad >= 0
